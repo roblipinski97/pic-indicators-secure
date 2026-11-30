@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# encrypted data files: never treat as text (no line-ending changes)
+*.bin binary

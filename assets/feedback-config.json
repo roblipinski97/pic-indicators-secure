@@ -1,0 +1,4 @@
+{
+  "_note": "Where the Feedback page sends its submissions. Empty until a storage service is set up; the page then keeps drafts on the visitor's device and says that sending is not switched on yet.",
+  "endpoint": ""
+}
