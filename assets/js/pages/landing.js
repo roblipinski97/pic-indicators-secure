@@ -1,7 +1,7 @@
 // Home page: the pilot countries on a dotted map, why PIC is built this way, the pipeline stage by stage (scroll or
 // click the figure), how to read the results, what the pipeline could not answer and de jure against de facto
 // (a second scrolling story), the two questionnaires and the comparison with other datasets.
-import { d3, ROOT, loadMeta, getJSON, pal, onColours, svgFlag, withTip, pct, num, esc, flagImg, pageUrl, countryMenu,
+import { d3, ROOT, secretUrl, loadMeta, getJSON, pal, onColours, svgFlag, withTip, pct, num, esc, flagImg, pageUrl, countryMenu,
   plural, showError, cssVar, SECTORS, sectorIcon, sectorLabel, lineIcon, segmented, t, tx, isFr, isEs } from "../core.js";
 import { hexMap } from "../charts/hexmap.js";
 
@@ -64,6 +64,30 @@ try {
   const meta = await loadMeta();
   const year = meta.years[0];
   const C = meta.countries;
+
+  /* ------------------------------------------------------------ a country's own video (protected versions) */
+  // the shared video follows a Brazilian question; a country's version shows its own, kept encrypted with its data
+  const own = meta.view && meta.view.video;
+  const vid = document.querySelector("#video video");
+  if (own && vid) {
+    const src = vid.querySelector("source"), link = vid.querySelector("a");
+    vid.removeAttribute("poster"); if (src) src.removeAttribute("src"); vid.load();   // nothing of the shared video
+    if (own.poster) secretUrl(own.poster, "image/jpeg").then(u => { vid.poster = u; }).catch(() => {});
+    let started = false;
+    const start = () => {
+      if (started) return; started = true;
+      secretUrl(own.mp4, "video/mp4").then(u => {
+        if (src) src.src = u; else vid.src = u;
+        if (link) { link.href = u; link.textContent = tx("Open the video (MP4, {n} MB)", "Ouvrir la vidéo (MP4, {n} Mo)", { n: own.mb }); }
+        vid.load();
+      }).catch(() => {});
+    };
+    // fetched when the video comes near (it is several megabytes), or at once where that cannot be watched
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); start(); } }, { rootMargin: "800px 0px" });
+      io.observe(vid);
+    } else start();
+  }
   const counts = meta.counts.filter(r => r.year === year);
   const countOf = (iso, s) => counts.find(r => r.iso3 === iso && r.sector === s);
 
@@ -71,7 +95,7 @@ try {
   const nQ = { HRM: meta.structure.HRM.questions.length, PFM: meta.structure.PFM.questions.length };
   $("hero-stats").innerHTML =
     `<div><dd>${C.length}</dd><dt class="with-icon">${lineIcon("map", 26)}<span>${tx("pilot countries", "pays pilotes")}</span></dt></div>` +
-    `<div><dd>${pct(0.96)}</dd><dt class="with-icon">${lineIcon("trend", 26)}<span>${tx("less time and money to collect the data than by hand", "de temps et d'argent en moins pour collecter les données qu'à la main")}</span></dt></div>` +
+    `<div><dd>${pct(0.04)}</dd><dt class="with-icon">${lineIcon("trend", 26)}<span>${tx("of the time and money it takes to collect the data by hand", "du temps et de l'argent nécessaires pour collecter les données à la main")}</span></dt></div>` +
     `<div><dd>${num(nQ.HRM)}</dd><dt class="with-icon">${sectorIcon("HRM", 26)}<span>${tx("questions on public employment (HRM)", "questions sur l'emploi public (GRH)")}</span></dt></div>` +
     `<div><dd>${num(nQ.PFM)}</dd><dt class="with-icon">${sectorIcon("PFM", 26)}<span>${tx("questions on public finances (PFM)", "questions sur les finances publiques (GFP)")}</span></dt></div>`;
   countryMenu($("jump"), meta.withData.filter(c => !c.anon), null, v => { location.href = pageUrl("country.html", { c: v }); }, { placeholder: t("Choose…") });

@@ -89,6 +89,11 @@ async function unlock() {
 export const unlocked = SECURE ? unlock() : Promise.resolve();
 
 /** the bytes of a file of a protected version, decrypted */
+// a file of this version as an address the page can use (a decrypted copy kept in the browser's memory)
+export async function secretUrl(path, type) {
+  return URL.createObjectURL(new Blob([await readSecret(path)], { type }));
+}
+
 async function readSecret(path) {
   await unlocked;
   const name = secret.files[path];

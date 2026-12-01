@@ -5,6 +5,8 @@
 // Spanish region names. The questionnaire text is in prep/questions.csv (columns text_es, item_es, options_es).
 // Generated from a translation table; edit the strings here directly.
 export const ES = {
+  "of the time and money it takes to collect the data by hand": "del tiempo y el dinero que cuesta recopilar los datos a mano",
+  "Open the video (MP4, {n} MB)": "Abrir el vídeo (MP4, {n} MB)",
   "Download my feedback": "Descargar mis comentarios",
   "Send by email": "Enviar por correo electrónico",
   "Send feedback stores your answers and documents with the PIC team. You can also download them as an Excel file, or send that file by email.": "«Enviar comentarios» transmite sus respuestas y documentos al equipo de PIC. También puede descargarlos en un archivo Excel, o enviar ese archivo por correo electrónico.",
