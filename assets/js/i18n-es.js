@@ -5,6 +5,16 @@
 // Spanish region names. The questionnaire text is in prep/questions.csv (columns text_es, item_es, options_es).
 // Generated from a translation table; edit the strings here directly.
 export const ES = {
+  "Open all": "Abrir todo",
+  "Close all": "Cerrar todo",
+  "Save or send your feedback": "Guardar o enviar sus comentarios",
+  "Send feedback delivers your answers and documents to the PIC team. You can also download them as an Excel file, or email that file.": "«Enviar comentarios» entrega sus respuestas y documentos al equipo de PIC. También puede descargarlos en un archivo Excel, o enviar ese archivo por correo electrónico.",
+  "Download saves your feedback as an Excel file (in a .zip with your documents). Send by email also opens a message to the PIC team: attach that file to it.": "«Descargar» guarda sus comentarios en un archivo Excel (en un .zip con sus documentos). «Enviar por correo electrónico» además abre un mensaje al equipo de PIC: adjunte ese archivo.",
+  "\"I don't know\" answers": "Respuestas «No sé»",
+  "Below the full score": "Por debajo del puntaje máximo",
+  "Full score, or not scored": "Puntaje máximo, o sin puntaje",
+  "{a} of {b} reviewed": "{a} de {b} revisadas",
+  "Saved as {f} (in your Downloads folder). A message to {m} should open in your email program: attach that file to it and send. If no message opens, write to {m} yourself and attach the file.": "Guardado como {f} (en su carpeta de Descargas). Debería abrirse en su programa de correo un mensaje a {m}: adjunte ese archivo y envíelo. Si no se abre ningún mensaje, escriba usted mismo a {m} y adjunte el archivo.",
   "of the time and money it takes to collect the data by hand": "del tiempo y el dinero que cuesta recopilar los datos a mano",
   "Open the video (MP4, {n} MB)": "Abrir el vídeo (MP4, {n} MB)",
   "Download my feedback": "Descargar mis comentarios",

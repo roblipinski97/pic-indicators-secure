@@ -40,6 +40,8 @@ try {
   let iso = own || (choices.some(c => c.iso3 === P.get("c")) ? P.get("c") : "ALL");
   let sector = ["HRM", "PFM"].includes(P.get("s")) ? P.get("s") : "HRM";
   let order = "form", term = "";
+  const openState = new Map();   // which groups the reader opened or closed, per questionnaire
+  const CHEV = `<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const files = { docs: [], q: {} };   // attached files, kept in memory only (a draft cannot hold them)
   let draft, answers = null;
 
@@ -95,20 +97,22 @@ try {
     <section class="fb-box" id="fb-qbox"><h2>${tx("Question by question", "Question par question")}</h2>
       <p class="note">${tx("For each question, say whether you agree with the pre-filled answer. Where you don't, give your own answer and what it rests on. Questions you leave blank are fine.",
         "Pour chaque question, dites si vous êtes d'accord avec la réponse préremplie. Sinon, donnez votre réponse et ce sur quoi elle repose. Vous pouvez laisser des questions sans réponse.")}</p>
-      <div class="fb-tools"><div id="fb-order"></div><input id="fb-search" type="search" placeholder="${tx("Search the questions", "Rechercher dans les questions")}" aria-label="${tx("Search the questions", "Rechercher dans les questions")}"></div>
+      <div class="fb-tools"><div id="fb-order"></div><span class="panel-tools"><button type="button" class="btn-quiet" id="fb-open">${tx("Open all", "Tout ouvrir")}</button><button type="button" class="btn-quiet" id="fb-close">${tx("Close all", "Tout fermer")}</button></span><input id="fb-search" type="search" placeholder="${tx("Search the questions", "Rechercher dans les questions")}" aria-label="${tx("Search the questions", "Rechercher dans les questions")}"></div>
       <p class="fb-summary" id="fb-summary"></p>
       <div id="fb-qs"></div>
     </section>
-    <div class="fb-send">
-      ${endpoint ? `<button id="fb-submit" type="button" class="btn-solid">${tx("Send feedback", "Envoyer les commentaires")}</button>` : ""}
-      <button id="fb-download" type="button" class="${endpoint ? "btn-quiet fb-btn2" : "btn-solid"}">${tx("Download my feedback", "Télécharger mes commentaires")}</button>
-      ${mailTo ? `<button id="fb-email" type="button" class="btn-quiet fb-btn2">${tx("Send by email", "Envoyer par courriel")}</button>` : ""}
+    <div class="fb-send" role="region" aria-label="${tx("Save or send your feedback", "Enregistrer ou envoyer vos commentaires")}">
+      <div class="fb-actions">
+        ${endpoint ? `<button id="fb-submit" type="button" class="btn-solid">${tx("Send feedback", "Envoyer les commentaires")}</button>` : ""}
+        <button id="fb-download" type="button" class="${endpoint ? "btn-quiet fb-btn2" : "btn-solid"}">${tx("Download my feedback", "Télécharger mes commentaires")}</button>
+        ${mailTo ? `<a id="fb-email" class="btn-quiet fb-btn2" href="mailto:${esc(mailTo)}">${tx("Send by email", "Envoyer par courriel")}</a>` : ""}
+      </div>
       <p id="fb-status" role="status"></p>
-      <p class="note">${endpoint
-        ? tx("Send feedback stores your answers and documents with the PIC team. You can also download them as an Excel file, or send that file by email.",
+      <p class="note fb-how">${endpoint
+        ? tx("Send feedback delivers your answers and documents to the PIC team. You can also download them as an Excel file, or email that file.",
              "« Envoyer les commentaires » transmet vos réponses et vos documents à l'équipe PIC. Vous pouvez aussi les télécharger dans un fichier Excel, ou envoyer ce fichier par courriel.")
-        : tx("Download your feedback as an Excel file (in a .zip with your documents, if you attached any), then send it to the PIC team by email, or put it in the folder you were given.",
-             "Téléchargez vos commentaires dans un fichier Excel (dans un .zip avec vos documents, si vous en avez joint), puis envoyez-le à l'équipe PIC par courriel, ou déposez-le dans le dossier qui vous a été indiqué.")}</p>
+        : tx("Download saves your feedback as an Excel file (in a .zip with your documents). Send by email also opens a message to the PIC team: attach that file to it.",
+             "« Télécharger » enregistre vos commentaires dans un fichier Excel (dans un .zip avec vos documents). « Envoyer par courriel » ouvre aussi un message à l'équipe PIC : joignez-y ce fichier.")}</p>
       <p class="note" id="fb-saved"></p>
     </div>`;
 
@@ -119,6 +123,9 @@ try {
   segmented($("fb-order"), [{ value: "form", label: tx("Questionnaire order", "Ordre du questionnaire") },
     { value: "gaps", label: tx("\"I don't know\" and lower scores first", "« Je ne sais pas » et scores plus bas d'abord") }], order, v => { order = v; drawQuestions(); });
   $("fb-search").addEventListener("input", e => { term = e.target.value.trim().toLowerCase(); drawQuestions(); });
+  const setAll = on => { document.querySelectorAll("#fb-qs details.fb-grp").forEach(d => { d.open = on; openState.set(sector + d.dataset.k, on); }); };
+  $("fb-open").addEventListener("click", () => setAll(true));
+  $("fb-close").addEventListener("click", () => setAll(false));
 
   // about you, general feedback
   ["name", "role", "email"].forEach(k => $(`fb-${k}`).addEventListener("input", e => { person[k] = e.target.value; save(); }));
@@ -180,8 +187,40 @@ try {
       const rank = q => { const a = answers._byId.get(q.id); return a.st === "idk" ? 0 : q.points > 0 && a.s != null && a.s < q.points ? 1 : 2; };
       qs = qs.map((q, i) => [q, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map(x => x[0]);
     }
-    $("fb-qs").innerHTML = qs.length ? qs.map(q => card(q, answers._byId.get(q.id))).join("") : `<p class="muted">${tx("No question matches the search.", "Aucune question ne correspond à la recherche.")}</p>`;
+    if (!qs.length) { $("fb-qs").innerHTML = `<p class="muted">${tx("No question matches the search.", "Aucune question ne correspond à la recherche.")}</p>`; summary(); return; }
+    const A = answers._byId, groups = [];
+    if (order === "gaps") {
+      const kinds = [["idk", tx("\"I don't know\" answers", "Réponses « Je ne sais pas »")], ["low", tx("Below the full score", "En dessous du score maximal")], ["rest", tx("Full score, or not scored", "Score maximal, ou non noté")]];
+      const kindOf = q => { const a = A.get(q.id); return a.st === "idk" ? "idk" : q.points > 0 && a.s != null && a.s < q.points ? "low" : "rest"; };
+      kinds.forEach(([k, label]) => { const list = qs.filter(q => kindOf(q) === k); if (list.length) groups.push({ key: "g:" + k, label, subs: [{ key: null, list }] }); });
+    } else {
+      st.sections.forEach(sec => {
+        const inSec = qs.filter(q => q.sec === sec.id);
+        if (!inSec.length) return;
+        groups.push({ key: "s:" + sec.id, num: sector === "HRM" ? sec.id : String(+sec.id), label: sec.label,
+          subs: sec.subsections.map(sub => ({ key: "u:" + sub.id, label: sub.label, list: inSec.filter(q => q.sub === sub.id) })).filter(x => x.list.length) });
+      });
+    }
+    const isOpen = (k, dflt) => term ? true : openState.has(sector + k) ? openState.get(sector + k) : dflt;
+    const ids = list => esc(list.map(q => q.id).join(" "));
+    $("fb-qs").innerHTML = groups.map(g => {
+      const all = g.subs.flatMap(x => x.list);
+      return `<details class="sec fb-grp" data-k="${esc(g.key)}" data-ids="${ids(all)}"${isOpen(g.key, order !== "gaps" || g.key === "g:idk") ? " open" : ""}><summary>${CHEV}<span class="sec-title">${g.num ? `<small>${esc(g.num)}</small>` : ""}${esc(g.label)}</span><span class="sec-meta fb-tally"></span></summary>` +
+        g.subs.map(x => x.key
+          ? `<details class="sub fb-grp" data-k="${esc(x.key)}" data-ids="${ids(x.list)}"${isOpen(x.key, false) ? " open" : ""}><summary>${CHEV}<span class="sub-title">${esc(x.label)}</span><span class="sec-meta fb-tally"></span></summary><div class="fb-sublist">${x.list.map(q => card(q, A.get(q.id))).join("")}</div></details>`
+          : `<div class="fb-sublist">${x.list.map(q => card(q, A.get(q.id))).join("")}</div>`).join("") + `</details>`;
+    }).join("");
+    $("fb-qs").querySelectorAll("details.fb-grp").forEach(d => d.addEventListener("toggle", () => { if (!term) openState.set(sector + d.dataset.k, d.open); }));
     summary();
+  }
+  // how many of a group's questions have a judgement: shown on the group's line, kept up to date
+  function tallies() {
+    document.querySelectorAll("#fb-qs .fb-grp").forEach(g => {
+      const ids = g.dataset.ids.split(" ").filter(Boolean);
+      const done = ids.filter(id => (draft.q[sector][id] || {}).v).length;
+      g.querySelector(":scope > summary .fb-tally").textContent = tx("{a} of {b} reviewed", "{a} sur {b} examinées", { a: done, b: ids.length });
+      g.classList.toggle("fb-done", done === ids.length);
+    });
   }
   function aiText(q, a) {
     if (a.st === "idk") return `<span class="muted">${t("I don't know")}</span>`;
@@ -263,6 +302,7 @@ try {
     save(); summary();
   });
   function summary() {
+    tallies();
     const vs = Object.values(draft.q[sector]).map(d => d.v).filter(Boolean);
     const n = k => vs.filter(v => v === k).length;
     $("fb-summary").textContent = vs.length ? tx("So far: {a} agree, {d} disagree, {u} not sure.", "Pour l'instant : {a} d'accord, {d} pas d'accord, {u} pas sûr.", { a: n("agree"), d: n("disagree"), u: n("unsure") }) : "";
@@ -341,24 +381,27 @@ try {
     return { blob: zip(parts), name: b.base + ".zip" };
   }
 
-  async function download() {
-    if (!ready()) return null;
+  async function download(quiet) {
+    if (!quiet && !ready()) return null;
     const f = await packageFile(await build());
     saveFile(f.blob, f.name);
-    $("fb-status").textContent = tx("Saved as {f} (in your Downloads folder). Your draft is still kept on this device.", "Enregistré sous {f} (dans votre dossier Téléchargements). Votre brouillon reste gardé sur cet appareil.", { f: f.name });
+    if (!quiet) $("fb-status").textContent = tx("Saved as {f} (in your Downloads folder). Your draft is still kept on this device.", "Enregistré sous {f} (dans votre dossier Téléchargements). Votre brouillon reste gardé sur cet appareil.", { f: f.name });
     return f;
   }
   $("fb-download").addEventListener("click", () => download().catch(e => { $("fb-status").textContent = String(e.message || e); }));
 
-  if (mailTo) $("fb-email").addEventListener("click", async () => {
-    const f = await download().catch(e => { $("fb-status").textContent = String(e.message || e); return null; });
-    if (!f) return;
+  // the email button is a mailto: link, so that the click itself opens the email program (browsers refuse to open
+  // it from a script after a delay); the click also saves the file to attach
+  if (mailTo) $("fb-email").addEventListener("click", e => {
+    if (!ready()) { e.preventDefault(); return; }
+    const name = `PIC_feedback_${plainName(countryName())}_${stamp()}.${files.docs.length || Object.keys(files.q).length ? "zip" : "xlsx"}`;
     const subject = `PIC feedback - ${countryName()}`;
-    const body = `Dear PIC team,\n\nPlease find attached my feedback on the pre-filled PIC answers for ${countryName()} (file ${f.name}).\n\n` +
+    const body = `Dear PIC team,\n\nPlease find attached my feedback on the pre-filled PIC answers for ${countryName()} (file ${name}).\n\n` +
       [person.name, person.role].filter(Boolean).join("\n");
-    $("fb-status").textContent = tx("Saved as {f}. Your email program is opening: attach that file (from your Downloads folder) to the message, then send it.",
-      "Enregistré sous {f}. Votre messagerie s'ouvre : joignez ce fichier (dans votre dossier Téléchargements) au message, puis envoyez-le.", { f: f.name });
-    location.href = `mailto:${mailTo}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    e.currentTarget.href = `mailto:${mailTo}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    $("fb-status").textContent = tx("Saved as {f} (in your Downloads folder). A message to {m} should open in your email program: attach that file to it and send. If no message opens, write to {m} yourself and attach the file.",
+      "Enregistré sous {f} (dans votre dossier Téléchargements). Un message à {m} devrait s'ouvrir dans votre messagerie : joignez-y ce fichier et envoyez-le. Si aucun message ne s'ouvre, écrivez vous-même à {m} en joignant le fichier.", { f: name, m: mailTo });
+    download(true).catch(err => { $("fb-status").textContent = String(err.message || err); });
   });
 
   // automatic sending: one JSON message (sent as plain text, which browsers send to another site without asking it
