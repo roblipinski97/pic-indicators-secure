@@ -2,11 +2,18 @@
 // pre-filled answer and, where they don't, give their own answer with a link or a document; they can also add general
 // comments and attach supporting documents once, at the top.
 // In a country's version the country is fixed by the link; elsewhere a menu chooses it, with "Overall" on top.
-// What is typed is kept in this browser as a draft as it is typed (attached files are not: they are attached again)
-// until it is sent. Sending needs a storage service, set in assets/feedback-config.json ("endpoint"); until one is
-// set, the page keeps the draft and says that sending is not switched on yet.
+// What is typed is kept in this browser as a draft as it is typed (attached files are not: they are attached again).
+// Three ways to hand it over:
+//   Download my feedback  an Excel file (feedback.xlsx), in a .zip with the attached documents if there are any
+//   Send by email         the same file is saved, then the visitor's email program opens with a message to the PIC
+//                         team (address: "email" in assets/feedback-config.json); the file is attached by hand
+//   Send feedback         automatic: the file, the same data as JSON and the documents go to a web address that stores
+//                         them (a Power Automate flow, for example). The address comes from the version's encrypted
+//                         data (private/feedback_endpoint.txt, see prep/make_views.R), or from "endpoint" in
+//                         assets/feedback-config.json on the unprotected site; with no address the button is not shown.
 import { loadMeta, loadAnswers, getJSON, params, setParams, segmented, countryMenu, flagImg, esc, t, tx, isFr,
   SECTORS, sectorLabel, answerParts, gradeChip, domainOf, showError, HERE } from "../core.js";
+import { xlsx, zip, base64, saveFile } from "../filekit.js";
 
 const $ = id => document.getElementById(id);
 const MAX_MB = 20;
@@ -23,6 +30,9 @@ try {
   const year = meta.years[0];
   let config = {};
   try { config = await getJSON("assets/feedback-config.json"); } catch (e) { config = {}; }
+  const endpoint = (meta.view && meta.view.feedback_endpoint) || config.endpoint || "";
+  const mailTo = config.email || "";
+  const MAX_SEND_MB = 40;   // larger submissions are downloaded and shared another way
   const P = params();
   const own = meta.self;
   const ALL = { iso3: "ALL", name: tx("Overall (not about one country)", "Général (pas sur un pays en particulier)"), runs: {} };
@@ -90,8 +100,15 @@ try {
       <div id="fb-qs"></div>
     </section>
     <div class="fb-send">
-      <button id="fb-submit" type="button" class="btn-solid">${tx("Send feedback", "Envoyer les commentaires")}</button>
+      ${endpoint ? `<button id="fb-submit" type="button" class="btn-solid">${tx("Send feedback", "Envoyer les commentaires")}</button>` : ""}
+      <button id="fb-download" type="button" class="${endpoint ? "btn-quiet fb-btn2" : "btn-solid"}">${tx("Download my feedback", "Télécharger mes commentaires")}</button>
+      ${mailTo ? `<button id="fb-email" type="button" class="btn-quiet fb-btn2">${tx("Send by email", "Envoyer par courriel")}</button>` : ""}
       <p id="fb-status" role="status"></p>
+      <p class="note">${endpoint
+        ? tx("Send feedback stores your answers and documents with the PIC team. You can also download them as an Excel file, or send that file by email.",
+             "« Envoyer les commentaires » transmet vos réponses et vos documents à l'équipe PIC. Vous pouvez aussi les télécharger dans un fichier Excel, ou envoyer ce fichier par courriel.")
+        : tx("Download your feedback as an Excel file (in a .zip with your documents, if you attached any), then send it to the PIC team by email, or put it in the folder you were given.",
+             "Téléchargez vos commentaires dans un fichier Excel (dans un .zip avec vos documents, si vous en avez joint), puis envoyez-le à l'équipe PIC par courriel, ou déposez-le dans le dossier qui vous a été indiqué.")}</p>
       <p class="note" id="fb-saved"></p>
     </div>`;
 
@@ -251,43 +268,137 @@ try {
     $("fb-summary").textContent = vs.length ? tx("So far: {a} agree, {d} disagree, {u} not sure.", "Pour l'instant : {a} d'accord, {d} pas d'accord, {u} pas sûr.", { a: n("agree"), d: n("disagree"), u: n("unsure") }) : "";
   }
 
-  /* ---------------------------------------------- sending */
-  $("fb-submit").addEventListener("click", async () => {
+  /* ---------------------------------------------- handing it over: download, email, send */
+  const plainName = x => String(x).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  const safeName = x => String(x).replace(/[\\/:*?"<>|#%]+/g, "_").replace(/\s+/g, " ").trim().slice(0, 120) || "file";
+  const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
+  const countryName = () => iso === "ALL" ? "Overall" : meta.byIso.get(iso).name;
+
+  // everything the visitor wrote, checked; null (with a message) if it cannot be handed over yet
+  function ready() {
     const status = $("fb-status");
     const email = person.email.trim();
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { status.textContent = tx("The email address does not look right.", "L'adresse électronique ne semble pas correcte."); return; }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { status.textContent = tx("The email address does not look right.", "L'adresse électronique ne semble pas correcte."); return false; }
     const missing = draft.docs.filter(d => !files.docs.some(x => x.id === d.id));
-    if (missing.length) { status.textContent = tx("Attach these documents again first, or remove them: {f}", "Joignez d'abord de nouveau ces documents, ou retirez-les : {f}", { f: missing.map(d => d.name).join(", ") }); return; }
-    const anything = draft.general.trim() || Object.values(draft.q).some(s => Object.keys(s).length) || draft.docs.length;
-    if (!anything) { status.textContent = tx("There is nothing to send yet.", "Il n'y a encore rien à envoyer."); return; }
-    if (!config.endpoint) {
-      status.textContent = tx("Sending is not switched on yet. Your feedback is kept on this device; please come back to send it.",
-        "L'envoi n'est pas encore activé. Vos commentaires sont gardés sur cet appareil ; revenez pour les envoyer.");
-      return;
-    }
-    // what is sent: the draft, with the pre-filled answer each judgement refers to (answers change between runs)
-    const q = {};
+    if (missing.length) { status.textContent = tx("Attach these documents again first, or remove them: {f}", "Joignez d'abord de nouveau ces documents, ou retirez-les : {f}", { f: missing.map(d => d.name).join(", ") }); return false; }
+    const anything = draft.general.trim() || Object.values(draft.q).some(x => Object.keys(x).length) || draft.docs.length;
+    if (!anything) { status.textContent = tx("There is nothing to send yet.", "Il n'y a encore rien à envoyer."); return false; }
+    return true;
+  }
+
+  // the question-by-question judgements, with the pre-filled answer each refers to (answers change between runs)
+  async function judgements() {
+    const out = {};
     for (const s of ["HRM", "PFM"]) {
-      const ids = Object.keys(draft.q[s]); if (!ids.length) continue;
-      const A = (await loadAnswers(iso, year, s))._byId;
-      q[s] = ids.map(id => ({ id, n: meta.structure[s].byId.get(id).n, ...draft.q[s][id],
-        ai: { st: A.get(id) && A.get(id).st, a: A.get(id) && A.get(id).a, s: A.get(id) && A.get(id).s, run: answers && answers.run } }));
+      const ids = Object.keys(draft.q[s]).filter(id => Object.keys(draft.q[s][id]).length);
+      if (!ids.length || iso === "ALL" || !meta.byIso.get(iso).runs[s]) continue;
+      const raw = await loadAnswers(iso, year, s), A = raw._byId, st = meta.structure[s];
+      out[s] = ids.filter(id => st.byId.get(id)).map(id => ({ q: st.byId.get(id), a: A.get(id) || {}, d: draft.q[s][id], run: raw.run }))
+        .sort((x, y) => st.questions.indexOf(x.q) - st.questions.indexOf(y.q));
     }
-    const payload = { v: 1, country: iso, year, person, general: draft.general, docs: draft.docs, questions: q, lang: document.documentElement.dataset.lang || "en" };
-    const form = new FormData();
-    form.append("payload", JSON.stringify(payload));
-    files.docs.forEach(d => form.append(`doc:${d.id}`, d.file, d.file.name));
-    Object.entries(files.q).forEach(([id, f]) => form.append(`q:${id}`, f, f.name));
-    $("fb-submit").disabled = true; status.textContent = tx("Sending…", "Envoi…");
+    return out;
+  }
+
+  // the Excel file, the same data as JSON, and the attached documents, under the names they get in the package
+  async function build() {
+    const J = await judgements();
+    const VIEW = { agree: "Agree", disagree: "Disagree", unsure: "Not sure" };
+    const docName = id => { const d = draft.docs.find(x => x.id === id); return d ? `${d.id}: ${d.name}` : ""; };
+    const rows = [];
+    for (const s of Object.keys(J)) for (const { q, a, d } of J[s]) {
+      const labels = new Map(optsOf(q).map(o => [o.code, o.label]));
+      rows.push([s, q.n, q.text + (q.item ? `\n${q.item}` : ""),
+        a.st === "idk" ? "I don't know" : answerParts(a.a, q).join("\n"), a.st === "idk" || a.s == null ? "" : a.s,
+        VIEW[d.v] || "", (d.ans || []).map(c => labels.get(c) || String(c)).join("\n") || d.text || "",
+        d.comment || "", d.link || "", docName(d.doc), d.page || "", d.file || "", q.id]);
+    }
+    const about = [["Country", countryName()], ["Version", own || "Team version"], ["Date", new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC"],
+      ["Name", person.name], ["Role or institution", person.role], ["Email", person.email], ["General feedback", draft.general],
+      ...draft.docs.map(d => ["Supporting document " + d.id, `${d.name} (${size(d.size)})`])];
+    const base = `PIC_feedback_${plainName(countryName())}_${stamp()}`;
+    const book = xlsx([
+      { name: "Question by question", columns: [{ title: "Questionnaire", width: 9 }, { title: "No.", width: 8 }, { title: "Question", width: 55 },
+        { title: "Pre-filled answer", width: 40 }, { title: "Pre-filled score", width: 9 }, { title: "Your view", width: 11 }, { title: "Your answer", width: 40 },
+        { title: "Comment", width: 40 }, { title: "Link", width: 30 }, { title: "Document", width: 25 }, { title: "Page or article", width: 12 },
+        { title: "File for this question", width: 25 }, { title: "Question ID", width: 20 }], rows },
+      { name: "About", columns: [{ title: "About this feedback", width: 24 }, { title: "", width: 90 }], rows: about }]);
+    const data = { v: 2, version: own || "MAIN", country: iso, countryName: countryName(), year, submitted: new Date().toISOString(),
+      lang: document.documentElement.dataset.lang || "en", person, general: draft.general, docs: draft.docs,
+      questions: Object.fromEntries(Object.entries(J).map(([s, list]) => [s, list.map(({ q, a, d, run }) => ({ id: q.id, n: q.n, ...d,
+        prefilled: { state: a.st, answer: a.a, score: a.s, run } }))])) };
+    const docs = [
+      ...files.docs.map(x => ({ name: safeName(`${x.id} - ${x.file.name}`), file: x.file })),
+      ...Object.entries(files.q).map(([id, f]) => { const q = (meta.structure.HRM.byId.get(id) || meta.structure.PFM.byId.get(id)); return { name: safeName(`Question ${q ? q.n : id} - ${f.name}`), file: f }; })
+    ];
+    return { base, book, data, docs };
+  }
+
+  // one file to save: the Excel file alone, or a .zip with the Excel file and the documents
+  async function packageFile(b) {
+    if (!b.docs.length) return { blob: b.book, name: b.base + ".xlsx" };
+    const parts = [{ name: b.base + ".xlsx", data: new Uint8Array(await b.book.arrayBuffer()) }];
+    for (const d of b.docs) parts.push({ name: "documents/" + d.name, data: new Uint8Array(await d.file.arrayBuffer()) });
+    return { blob: zip(parts), name: b.base + ".zip" };
+  }
+
+  async function download() {
+    if (!ready()) return null;
+    const f = await packageFile(await build());
+    saveFile(f.blob, f.name);
+    $("fb-status").textContent = tx("Saved as {f} (in your Downloads folder). Your draft is still kept on this device.", "Enregistré sous {f} (dans votre dossier Téléchargements). Votre brouillon reste gardé sur cet appareil.", { f: f.name });
+    return f;
+  }
+  $("fb-download").addEventListener("click", () => download().catch(e => { $("fb-status").textContent = String(e.message || e); }));
+
+  if (mailTo) $("fb-email").addEventListener("click", async () => {
+    const f = await download().catch(e => { $("fb-status").textContent = String(e.message || e); return null; });
+    if (!f) return;
+    const subject = `PIC feedback - ${countryName()}`;
+    const body = `Dear PIC team,\n\nPlease find attached my feedback on the pre-filled PIC answers for ${countryName()} (file ${f.name}).\n\n` +
+      [person.name, person.role].filter(Boolean).join("\n");
+    $("fb-status").textContent = tx("Saved as {f}. Your email program is opening: attach that file (from your Downloads folder) to the message, then send it.",
+      "Enregistré sous {f}. Votre messagerie s'ouvre : joignez ce fichier (dans votre dossier Téléchargements) au message, puis envoyez-le.", { f: f.name });
+    location.href = `mailto:${mailTo}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  });
+
+  // automatic sending: one JSON message (sent as plain text, which browsers send to another site without asking it
+  // first); the files inside it are base64 text. The storage answers {"ok": true}.
+  let lastSent = null;
+  if (endpoint) $("fb-submit").addEventListener("click", async () => {
+    const status = $("fb-status");
+    if (!ready()) return;
+    const btn = $("fb-submit");
+    btn.disabled = true; status.textContent = tx("Sending…", "Envoi…");
     try {
-      const r = await fetch(config.endpoint, { method: "POST", body: form, headers: meta.view && meta.view.feedback_key ? { "X-PIC-Key": meta.view.feedback_key } : {} });
+      const b = await build();
+      const total = b.book.size + b.docs.reduce((n, d) => n + d.file.size, 0);
+      if (total > MAX_SEND_MB * 1048576) {
+        status.textContent = tx("Your documents are too large to send this way (more than {n} MB together). Use Download my feedback and share the file another way.",
+          "Vos documents sont trop volumineux pour cet envoi (plus de {n} Mo au total). Utilisez « Télécharger mes commentaires » et transmettez le fichier autrement.", { n: MAX_SEND_MB });
+        return;
+      }
+      const id = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19) + "-" + Math.random().toString(36).slice(2, 8);
+      const enc = new TextEncoder();
+      const message = { v: 2, id, version: own || "MAIN", country: plainName(countryName()), code: (meta.view && meta.view.feedback_code) || "",
+        submitted: new Date().toISOString(), files: [
+          { name: b.base + ".xlsx", data: await base64(b.book) },
+          { name: b.base + ".json", data: await base64(new Blob([enc.encode(JSON.stringify(b.data, null, 1))])) },
+          ...await Promise.all(b.docs.map(async d => ({ name: d.name, data: await base64(d.file) })))
+        ] };
+      let r;
+      try { r = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" }, body: JSON.stringify(message) }); }
+      catch (e) { throw new Error(tx("no answer from the storage", "pas de réponse du service de stockage")); }
       if (!r.ok) throw new Error(String(r.status));
+      lastSent = await packageFile(b);
       localStorage.removeItem(KEY(iso));
       openDraft(); fill(); drawQuestions();
-      status.textContent = tx("Thank you. Your feedback has been received.", "Merci. Vos commentaires ont bien été reçus.");
+      status.innerHTML = esc(tx("Thank you. Your feedback has been received (reference {id}).", "Merci. Vos commentaires ont bien été reçus (référence {id}).", { id })) +
+        ` <button type="button" class="btn-quiet" id="fb-copy">${tx("Download a copy", "Télécharger une copie")}</button>`;
+      $("fb-copy").addEventListener("click", () => saveFile(lastSent.blob, lastSent.name));
     } catch (e) {
-      status.textContent = tx("Sending did not work ({e}). Your feedback is still kept on this device; please try again later.", "L'envoi n'a pas fonctionné ({e}). Vos commentaires restent gardés sur cet appareil ; réessayez plus tard.", { e: e.message });
-    } finally { $("fb-submit").disabled = false; }
+      status.textContent = tx("Sending did not work ({e}). Your feedback is still kept on this device. Try again later, or use Download my feedback.",
+        "L'envoi n'a pas fonctionné ({e}). Vos commentaires restent gardés sur cet appareil. Réessayez plus tard, ou utilisez « Télécharger mes commentaires ».", { e: e.message });
+    } finally { btn.disabled = false; }
   });
 
   openDraft(); fill(); drawQuestions();

@@ -12,7 +12,7 @@ export const HERE = new URL("./", location.href).href;
 
 // A protected version of the site (made by prep/secure_build.ts) marks every page with <meta name="pic-secure">; its
 // data sit encrypted in d/, under names that say nothing. The page stays hidden (class pic-locked on <html>) until
-// the passphrase is entered. The key made from it is kept for this browser tab, or on this device if the visitor
+// the password is entered. The key made from it is kept for this browser tab, or on this device if the visitor
 // ticks the box, so that the other pages open without asking again; ?lock forgets it.
 export const SECURE = !!document.querySelector('meta[name="pic-secure"]');
 const KEY_SLOT = "pic-key:" + new URL(HERE).pathname;
@@ -52,9 +52,9 @@ function gate(index, resolve) {
   el.id = "pic-gate"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "pic-gate-h");
   el.innerHTML = `<form autocomplete="on"><img class="gate-logo" data-logo src="${ROOT}assets/img/${document.documentElement.dataset.theme === "dark" ? "pic-logo-dark" : "pic-logo"}.png" alt="PIC Indicators">
     <h1 id="pic-gate-h">${tx("This page is protected", "Cette page est protégée")}</h1>
-    <p>${tx("Enter the passphrase you were given.", "Saisissez la phrase secrète qui vous a été communiquée.")}</p>
+    <p>${tx("Enter the password you were given.", "Saisissez le mot de passe qui vous a été communiqué.")}</p>
     <input type="text" name="username" value="PIC Indicators" autocomplete="username" hidden>
-    <input type="password" id="pic-pass" autocomplete="current-password" spellcheck="false" aria-label="${tx("Passphrase", "Phrase secrète")}" required>
+    <input type="password" id="pic-pass" autocomplete="current-password" spellcheck="false" aria-label="${tx("Password", "Mot de passe")}" required>
     <label class="gate-keep"><input type="checkbox" id="pic-keep"> ${tx("Remember on this device", "Se souvenir sur cet appareil")}</label>
     <button type="submit" class="btn-solid">${tx("Open", "Ouvrir")}</button>
     <p class="gate-msg" role="alert"></p></form>`;
@@ -71,7 +71,7 @@ function gate(index, resolve) {
       opened(); resolve();
     } catch (e) {
       btn.disabled = false; input.select();
-      msg.textContent = tx("This passphrase does not open this page. Check it and try again.", "Cette phrase secrète n'ouvre pas cette page. Vérifiez-la et réessayez.");
+      msg.textContent = tx("This password does not open this page. Check it and try again.", "Ce mot de passe n'ouvre pas cette page. Vérifiez-le et réessayez.");
     }
   });
 }

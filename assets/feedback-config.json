@@ -1,4 +1,5 @@
 {
-  "_note": "Where the Feedback page sends its submissions. Empty until a storage service is set up; the page then keeps drafts on the visitor's device and says that sending is not switched on yet.",
+  "_note": "Feedback page settings for every version. email: the address that 'Send by email' writes to (empty: no email button). endpoint: where the unprotected site sends submissions; the protected versions take the address from private/feedback_endpoint.txt instead, inside their encrypted data.",
+  "email": "PICsurvey@worldbank.org",
   "endpoint": ""
 }
