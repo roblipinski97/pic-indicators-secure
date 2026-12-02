@@ -388,6 +388,9 @@ export const pct = (v, d = 0) => (v == null || isNaN(v) ? "–" : lang() !== "en
 const numEn = d3.format(","), numFr = d3.formatLocale({ decimal: ",", thousands: "\u202F", grouping: [3], currency: ["", "\u00A0€"] }).format(",");
 export const num = n => (lang() !== "en" ? numFr(n) : numEn(n));
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+/** One item of a question asked item by item, without the form's typing instructions ("(please type your
+ * responses …)"), which only make sense in the form itself. */
+export const itemText = s => String(s ?? "").replace(/\s*\((?:please type|veuillez|escriba sus respuestas)[\s\S]*$/i, "").trim();
 // English words, translated: French uses the singular for 0 and 1
 export const plural = (n, one, many) => `${num(n)} ${(isFr() ? n <= 1 : n === 1) ? t(one) : t(many || one + "s")}`;
 export const domainOf = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return u; } };

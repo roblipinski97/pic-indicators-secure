@@ -5,7 +5,7 @@
 import { d3, loadMeta, loadGrid, params, setParams, pageUrl, segmented, tabs, fillSelect, responsive, onColours,
   esc, pct, num, plural, flagImg, flagUrl, dotSvg, dotLegend, scoreColor, darker, gradeChip, answerParts, htmlTips,
   svgButton, showError, SECTORS, cssVar, lpSeries, allSeries, lpColour, pal, isDark, withTip, sectorLabel, t, tx,
-  loadAnswers, domainOf, tip } from "../core.js";
+  loadAnswers, domainOf, tip, itemText } from "../core.js";
 import { drawRidges } from "../charts/ridges.js";
 import { drawLpScatters } from "../charts/scatter.js";
 
@@ -106,9 +106,17 @@ try {
         const uOpen = open.has("u:" + sub.id);
         h += `<tr class="g-sub${uOpen ? " is-open" : ""}" data-k="u:${esc(sub.id)}"><td class="qcol">${CHEV}${esc(sub.label)}</td>${cs.map(c => `<td data-tip="sub" data-k="${esc(sub.id)}" data-c="${c.iso3}"${hlStyle(c.iso3)}>${avgDot(avg(sq, c.iso3))}</td>`).join("")}</tr>`;
         if (!uOpen) return;
+        // a question asked item by item (a SurveyCTO field list): its prompt on a row of its own, with no dots, then
+        // one row per item, starting with "…" (it continues the prompt above)
+        let stem = null;
         sq.forEach(q => {
-          const label = q.item ? `<span class="qn">${esc(q.n)}</span>${esc(q.item)}` : `<span class="qn">${esc(q.n)}</span>${esc(q.text)}`;
-          h += `<tr class="g-q"><td class="qcol" title="${esc(q.text)}">${label}</td>${cs.map(c => `<td class="cell" data-tip="q" data-pin="1" data-q="${esc(q.id)}" data-c="${c.iso3}"${hlStyle(c.iso3)}>${dotSvg(cellOf(q, c.iso3), q, 13)}</td>`).join("")}</tr>`;
+          const key = q.item ? `${q.n}|${q.text}` : null;
+          if (key && key !== stem) {
+            h += `<tr class="g-stem"><td class="qcol"><span class="qn">${esc(q.n)}</span>${esc(q.text)}</td>${cs.map(c => `<td${hlStyle(c.iso3)}></td>`).join("")}</tr>`;
+          }
+          stem = key;
+          const label = q.item ? `<span class="ell">…</span>${esc(itemText(q.item))}` : `<span class="qn">${esc(q.n)}</span>${esc(q.text)}`;
+          h += `<tr class="g-q${q.item ? " g-item" : ""}"><td class="qcol" title="${esc(q.item ? `${q.n || ""} ${q.text} … ${itemText(q.item)}`.trim() : q.text)}">${label}</td>${cs.map(c => `<td class="cell" data-tip="q" data-pin="1" data-q="${esc(q.id)}" data-c="${c.iso3}"${hlStyle(c.iso3)}>${dotSvg(cellOf(q, c.iso3), q, 13)}</td>`).join("")}</tr>`;
         });
       });
     });
@@ -147,13 +155,22 @@ try {
     const c = meta.byIso.get(td.dataset.c), st = meta.structure[sector], q = st.byId.get(td.dataset.q);
     const x = (grid.items[q.id] || {})[c.iso3];
     let h = `<div class="tt-head">${flagImg(c)}${esc(c.name)}</div>` +
-      `<div class="tt-muted" style="font-size:var(--fs-xs)">${esc(q.n)} ${esc(q.item ? q.text + " … " + q.item : q.text)}</div>`;
+      `<div class="tt-muted" style="font-size:var(--fs-xs)">${esc(q.n)} ${esc(q.item ? q.text + " … " + itemText(q.item) : q.text)}</div>`;
     if (!x) return `<div class="tt-wide">${h}<div class="tt-muted">${t("No answer in the file")}</div></div>`;
     const [s, sc, a, g] = x;
     const txt = s === "idk" ? t("I don't know") : s === "closed" ? t("Not asked (an earlier answer closes it)") : s === "upload" ? t("Not answerable from documents") : clip(answerParts(a, q).join("; "), 300);
     h += `<div class="tt-ans">${dotSvg({ st: s, s: sc }, q, 12)}<span><b>${esc(txt)}</b></span></div>` +
       (g || (sc != null && q.points) ? `<div style="margin-top:6px">${g ? `${gradeChip(g, { title: false })} <span class="tt-muted">${t("evidence grade")}</span>` : ""}` +
         `${sc != null && q.points ? `${g ? "<br>" : ""}<span class="tt-muted">${t("Score of this answer: <b>{v}</b>", { v: pct(sc) })}</span>` : ""}</div>` : "");
+    // an answer without a score (a hollow dot): why it is not scored
+    if (s === "answered" && sc == null) {
+      const A = ready.has(keyOf(c.iso3)) && ready.get(keyOf(c.iso3)) ? ready.get(keyOf(c.iso3))._byId.get(q.id) : null;
+      const noPoints = !(q.points > 0) || !Object.values(q.scores || {}).some(v => +v > 0);
+      const why = noPoints ? t("Not scored: the scoring rules give no points to any answer to this question.")
+        : A && A.nc ? t("Not scored: given the country's answer to the earlier question this one depends on, the questionnaire would not ask it. The AI answered it anyway, for review; in the score it counts as unanswered (0 points).")
+        : A ? t("Not scored: the scoring rules give no score to this answer; in the totals it counts as 0 points.") : "";
+      if (why) h += `<div class="tt-block tt-why">${why}</div>`;
+    }
     if (s !== "closed" && s !== "upload") {
       const k = keyOf(c.iso3);
       if (!ready.has(k)) h += `<div class="tt-block tt-muted">${t("Loading the quote and rationale…")}</div>`;
@@ -333,7 +350,7 @@ try {
     $("miss-note").textContent = t("Questions an earlier answer closes count as answered (zero points).");
   }
 
-  const gridLegend = () => dotLegend({ compact: true }) + `<span class="key"><svg width="16" height="16"><circle cx="8" cy="8" r="7" fill="${scoreColor(0.6)}" stroke="${darker(scoreColor(0.6))}"/></svg>${t("section or subsection average")}</span>`;
+  const gridLegend = () => dotLegend() +`<span class="key"><svg width="16" height="16"><circle cx="8" cy="8" r="7" fill="${scoreColor(0.6)}" stroke="${darker(scoreColor(0.6))}"/></svg>${t("section or subsection average")}</span>`;
   $("grid-legend").innerHTML = gridLegend();
   onColours(() => { $("grid-legend").innerHTML = gridLegend(); draw(); });
   responsive($("dist"), () => { if (view === "dist") drawDist(); });

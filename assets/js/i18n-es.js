@@ -468,5 +468,15 @@ export const ES = {
   "Score (0→100%)": "Puntaje (0→100 %)",
   "Share of<br>I don't know": "Proporción de<br>«No sé»",
   "Bar charts of scores by area: ": "Gráficos de barras de los puntajes por área: ",
-  "Pie charts of scores by area: ": "Gráficos de sectores de los puntajes por área: "
+  "Pie charts of scores by area: ": "Gráficos de sectores de los puntajes por área: ",
+  "Not scored: the scoring rules give no points to any answer to this question.": "Sin puntaje: las reglas de puntuación no dan puntos a ninguna respuesta a esta pregunta.",
+  "Not scored: given the country's answer to the earlier question this one depends on, the questionnaire would not ask it. The AI answered it anyway, for review; in the score it counts as unanswered (0 points).": "Sin puntaje: dada la respuesta del país a la pregunta anterior de la que depende, el cuestionario no la haría. La IA la respondió de todos modos, para la revisión; en el puntaje cuenta como sin respuesta (0 puntos).",
+  "Not scored: the scoring rules give no score to this answer; in the totals it counts as 0 points.": "Sin puntaje: las reglas de puntuación no dan puntaje a esta respuesta; en los totales cuenta como 0 puntos.",
+  "Tour": "Recorrido",
+  "Guided tour of this page": "Recorrido guiado por esta página",
+  "{i} of {n}": "{i} de {n}",
+  "Close the tour": "Cerrar el recorrido",
+  "Back": "Anterior",
+  "Next": "Siguiente",
+  "Done": "Terminar"
 };

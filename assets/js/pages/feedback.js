@@ -105,7 +105,7 @@ try {
       <div class="fb-actions">
         ${endpoint ? `<button id="fb-submit" type="button" class="btn-solid">${tx("Send feedback", "Envoyer les commentaires")}</button>` : ""}
         <button id="fb-download" type="button" class="${endpoint ? "btn-quiet fb-btn2" : "btn-solid"}">${tx("Download my feedback", "Télécharger mes commentaires")}</button>
-        ${mailTo ? `<a id="fb-email" class="btn-quiet fb-btn2" href="mailto:${esc(mailTo)}">${tx("Send by email", "Envoyer par courriel")}</a>` : ""}
+        ${mailTo ? `<a id="fb-mail" class="btn-quiet fb-btn2" href="mailto:${esc(mailTo)}">${tx("Send by email", "Envoyer par courriel")}</a>` : ""}
       </div>
       <p id="fb-status" role="status"></p>
       <p class="note fb-how">${endpoint
@@ -392,7 +392,7 @@ try {
 
   // the email button is a mailto: link, so that the click itself opens the email program (browsers refuse to open
   // it from a script after a delay); the click also saves the file to attach
-  if (mailTo) $("fb-email").addEventListener("click", e => {
+  if (mailTo) $("fb-mail").addEventListener("click", e => {
     if (!ready()) { e.preventDefault(); return; }
     const name = `PIC_feedback_${plainName(countryName())}_${stamp()}.${files.docs.length || Object.keys(files.q).length ? "zip" : "xlsx"}`;
     const subject = `PIC feedback - ${countryName()}`;

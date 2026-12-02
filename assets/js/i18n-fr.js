@@ -293,5 +293,15 @@ export const FR = {
   "Bars": "Barres",
   "Pies": "Secteurs",
   "Points earned": "Points obtenus",
-  "Points not earned": "Points non obtenus"
+  "Points not earned": "Points non obtenus",
+  "Not scored: the scoring rules give no points to any answer to this question.": "Non notée : les règles de notation n'attribuent de points à aucune réponse à cette question.",
+  "Not scored: given the country's answer to the earlier question this one depends on, the questionnaire would not ask it. The AI answered it anyway, for review; in the score it counts as unanswered (0 points).": "Non notée : vu la réponse du pays à la question précédente dont elle dépend, le questionnaire ne la poserait pas. L'IA y a tout de même répondu, pour la revue ; dans le score, elle compte comme sans réponse (0 point).",
+  "Not scored: the scoring rules give no score to this answer; in the totals it counts as 0 points.": "Non notée : les règles de notation ne donnent pas de score à cette réponse ; dans les totaux, elle compte pour 0 point.",
+  "Tour": "Visite",
+  "Guided tour of this page": "Visite guidée de cette page",
+  "{i} of {n}": "{i} sur {n}",
+  "Close the tour": "Fermer la visite",
+  "Back": "Précédent",
+  "Next": "Suivant",
+  "Done": "Terminer"
 };

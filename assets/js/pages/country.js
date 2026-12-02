@@ -2,7 +2,7 @@
 import { d3, loadMeta, loadAnswers, params, setParams, pageUrl, countryMenu, segmented, fillSelect, responsive,
   onColours, esc, pct, num, plural, flagImg, flagUrl, dotSvg, dotLegend, dotKind, gradeChip, quoteMark, GRADES,
   answerParts, domainOf, scoreColor, scoreColorSoft, darker, htmlTips, svgButton, showError, SECTORS, lpSeries, allSeries, cssVar, sectorLabel,
-  t, tx, isFr, isEs } from "../core.js";
+  t, tx, isFr, isEs, itemText } from "../core.js";
 import { drawRadar } from "../charts/radar.js";
 import { drawAreaBars, drawAreaPies, shadeOpacity } from "../charts/minis.js";
 
@@ -179,7 +179,7 @@ try {
     return `<a href="${esc(first)}" target="_blank" rel="noopener" title="${esc(first)}">${esc(domainOf(first))}</a>${a.src.length > 1 ? ` <span class="more">+${a.src.length - 1}</span>` : ""}`;
   }
   function rowHtml(q, a) {
-    const qcell = q.item ? `<div class="c-q item">${esc(q.item)}</div>` : `<div class="c-q"><span class="qn">${esc(q.n)}</span>${esc(q.text)}</div>`;
+    const qcell = q.item ? `<div class="c-q item"><span class="ell">…</span>${esc(itemText(q.item))}</div>` : `<div class="c-q"><span class="qn">${esc(q.n)}</span>${esc(q.text)}</div>`;
     return `<div class="qrow" data-id="${esc(q.id)}" tabindex="0" role="button" aria-expanded="false">
       <div class="c-dot" data-tip="1">${dotSvg(a, q, 14)}</div>${qcell}
       <div class="c-a">${answerCell(q, a)}</div>
@@ -214,10 +214,12 @@ try {
         const all = qs.filter(q => q.sub === sub.id);
         const uOpen = filtering ? true : (openState.has("u:" + sub.id) ? openState.get("u:" + sub.id) : false);
         html += `<details class="sub" data-k="u:${esc(sub.id)}"${uOpen ? " open" : ""}><summary>${CHEV}<span class="sub-title">${esc(sub.label)}</span><span class="sec-meta"><span>${tally(all)}</span></span></summary>`;
+        // a question asked item by item: its prompt once, then its items, each starting with "…"
         let stem = null;
         sq.forEach(q => {
-          if (q.item && q.text !== stem) { html += `<div class="stem"><span class="qn">${esc(q.n)}</span>${esc(q.text)}</div>`; }
-          stem = q.item ? q.text : null;
+          const key = q.item ? `${q.n}|${q.text}` : null;
+          if (key && key !== stem) { html += `<div class="stem"><span class="qn">${esc(q.n)}</span>${esc(q.text)}</div>`; }
+          stem = key;
           html += rowHtml(q, A.get(q.id));
         });
         html += `</details>`;

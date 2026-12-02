@@ -48,6 +48,8 @@ function mount() {
   const box = document.createElement("div");
   box.className = "look";
   box.innerHTML =
+    // the guided tour of the page (tour.js, loaded when first asked for)
+    `<button type="button" class="tour-btn" title="${t("Guided tour of this page")}" aria-label="${t("Guided tour of this page")}"><span class="q" aria-hidden="true">?</span><span class="lbl">${t("Tour")}</span></button>` +
     `<div class="theme-switch" role="group" aria-label="${t("Light or dark background")}">` +
       `<button type="button" data-t="light" title="${t("Light background")}" aria-label="${t("Light background")}" aria-pressed="${themeKey() === "light"}">${SUN}</button>` +
       `<button type="button" data-t="dark" title="${t("Dark background")}" aria-label="${t("Dark background")}" aria-pressed="${themeKey() === "dark"}">${MOON}</button>` +
@@ -69,6 +71,14 @@ function mount() {
       `</div>` +
     `</div>`;
   nav.appendChild(box);
+  // the tour button: a small dot on it until the reader has opened the tour once (in this browser)
+  const tb = box.querySelector(".tour-btn");
+  try { if (!localStorage.getItem("pic-tour-seen")) tb.classList.add("is-new"); } catch (e) { /* no storage */ }
+  tb.addEventListener("click", () => {
+    tb.classList.remove("is-new");
+    try { localStorage.setItem("pic-tour-seen", "1"); } catch (e) { /* no storage */ }
+    import("./tour.js").then(m => m.startTour(tb)).catch(e => console.error(e));
+  });
   const lbtn = box.querySelector(".lang-btn"), lpop = box.querySelector(".lang-pop");
   const lclose = () => { lpop.hidden = true; lbtn.setAttribute("aria-expanded", "false"); };
   lbtn.addEventListener("click", ev => { ev.stopPropagation(); close(); lpop.hidden = !lpop.hidden; lbtn.setAttribute("aria-expanded", String(!lpop.hidden)); });
