@@ -485,5 +485,6 @@ export const ES = {
   "Charts side by side (1 to 6)": "Gráficos lado a lado (1 a 6)",
   "Height of each chart, in pixels": "Altura de cada gráfico, en píxeles",
   "Usual height": "Altura habitual",
-  "Drag to make the charts taller or shorter": "Arrastre para hacer los gráficos más altos o más bajos"
+  "Drag to make the charts taller or shorter": "Arrastre para hacer los gráficos más altos o más bajos",
+  "Dashed vertical line = median": "Línea vertical discontinua = mediana"
 };

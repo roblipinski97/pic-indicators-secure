@@ -12,8 +12,8 @@
 //                         data (private/feedback_endpoint.txt, see prep/make_views.R), or from "endpoint" in
 //                         assets/feedback-config.json on the unprotected site; with no address the button is not shown.
 import { loadMeta, loadAnswers, getJSON, params, setParams, segmented, countryMenu, flagImg, esc, t, tx, isFr,
-  SECTORS, sectorLabel, answerParts, gradeChip, domainOf, showError, HERE } from "../core.js?v=4c0d1a6007";
-import { xlsx, zip, base64, saveFile } from "../filekit.js?v=4c0d1a6007";
+  SECTORS, sectorLabel, answerParts, gradeChip, domainOf, showError, HERE } from "../core.js?v=f83e95f196";
+import { xlsx, zip, base64, saveFile } from "../filekit.js?v=f83e95f196";
 
 const $ = id => document.getElementById(id);
 const MAX_MB = 20;

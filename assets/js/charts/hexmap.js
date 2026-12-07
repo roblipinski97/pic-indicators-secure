@@ -11,7 +11,7 @@
 // moves beside it, to the side with the least land, with a thin line back to the country. The map data (Natural
 // Earth 1:10m countries and populated places, Equal Earth projection, the frame of the GSPS dotted map) is built by
 // prep/make_world_map.R.
-import { d3, getJSON, svgFlag, withTip, t, tx, isFr, isEs } from "../core.js?v=4c0d1a6007";
+import { d3, getJSON, svgFlag, withTip, t, tx, isFr, isEs } from "../core.js?v=f83e95f196";
 
 const S0 = 6.4;       // distance between hexagon centres at the world view, in map units (the map is 960 wide)
 const KMAX = 128;     // largest zoom (an island of 30 km is then about 110 units across)

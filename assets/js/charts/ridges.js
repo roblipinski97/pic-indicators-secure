@@ -2,7 +2,7 @@
 // along the baseline. With one series, one row per area. With two (de jure and de facto), each area gets two rows
 // next to each other, one per series, so the two can be compared area by area without the curves overlapping.
 // The areas can sit in several columns (cols), side by side in one picture, with the area's name above its chart.
-import { d3, pct, esc, flagImg, svgFlag, withTip, t, tx } from "../core.js?v=4c0d1a6007";
+import { d3, pct, esc, flagImg, svgFlag, withTip, t, tx } from "../core.js?v=f83e95f196";
 
 function kde(values, bw = 0.085) {
   const xs = d3.range(0, 1.0001, 0.01);

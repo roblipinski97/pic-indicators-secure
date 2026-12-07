@@ -5,9 +5,9 @@
 import { d3, loadMeta, loadGrid, params, setParams, pageUrl, segmented, tabs, fillSelect, responsive, onColours,
   esc, pct, num, plural, flagImg, flagUrl, dotSvg, dotLegend, scoreColor, darker, gradeChip, answerParts, htmlTips,
   svgButton, showError, SECTORS, cssVar, lpSeries, allSeries, lpColour, pal, isDark, withTip, sectorLabel, t, tx,
-  loadAnswers, domainOf, tip, itemText } from "../core.js?v=4c0d1a6007";
-import { drawRidges } from "../charts/ridges.js?v=4c0d1a6007";
-import { drawLpScatters } from "../charts/scatter.js?v=4c0d1a6007";
+  loadAnswers, domainOf, tip, itemText } from "../core.js?v=f83e95f196";
+import { drawRidges } from "../charts/ridges.js?v=f83e95f196";
+import { drawLpScatters } from "../charts/scatter.js?v=f83e95f196";
 
 const $ = id => document.getElementById(id);
 const CHEV = `<svg class="chev" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -319,7 +319,7 @@ try {
     segmented($("dmode"), [{ value: "all", label: t("All questions") }, { value: "lp", label: t("De jure and de facto") }], distMode[sector], v => { distMode[sector] = v; drawDist(); });
     svgButton($("dist-tools"), () => $("dist").querySelector("svg[role=img]"), () => `pic-${sector}-${year}-distribution-of-scores`);
     const sw = s => `<span class="key"><svg width="24" height="12" aria-hidden="true"><rect x="1" y="1" width="22" height="10" fill="${s.fill}" stroke="${s.color}" stroke-width="1.5"/></svg>${esc(t("{label} questions", { label: s.label }))}</span>`;
-    $("dist-legend").innerHTML = (lp ? series.map(sw).join("") : "") + `<span class="key">${t("Dashed vertical line: the middle country (median)")}</span>`;
+    $("dist-legend").innerHTML = (lp ? series.map(sw).join("") : "") + `<span class="key key-line">${t("Dashed vertical line = median")}</span>`;
     $("dist-sub").textContent = tx("Each curve is a smoothed outline of the {n}' scores in one area; the flags show where each country sits.",
       "Chaque courbe est un contour lissé des scores des {n} dans un domaine ; les drapeaux montrent la position de chaque pays.", { n: plural(cs.length, "country", "countries") }) +
       (lp ? tx(" For each area, the de jure questions (about the law) are on the upper row and the de facto questions (about practice) on the lower one.",

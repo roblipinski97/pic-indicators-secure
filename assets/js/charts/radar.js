@@ -2,7 +2,7 @@
 // so that areas scoring 0 stay apart instead of meeting in one point. Up to two shapes (e.g. de jure and
 // de facto). The vertices are coloured by score with the active palette; the area list next to it gives the
 // exact figures, since a filled shape is easy to over-read.
-import { d3, scoreColor, pct, esc, withTip, t, tx, isFr } from "../core.js?v=4c0d1a6007";
+import { d3, scoreColor, pct, esc, withTip, t, tx, isFr } from "../core.js?v=f83e95f196";
 
 /**
  * el: container; areas: [names]; series: [{key, label, color, dash, values: Map(area -> score or null)}]

@@ -1,6 +1,6 @@
 // Shared code for every page: data loading, colours, flags, tooltips, URL state and small controls.
-import * as d3 from "./vendor/d3.bundle.js?v=4c0d1a6007";
-import { t, tx, isFr, isEs, lang } from "./i18n.js?v=4c0d1a6007";
+import * as d3 from "./vendor/d3.bundle.js?v=f83e95f196";
+import { t, tx, isFr, isEs, lang } from "./i18n.js?v=f83e95f196";
 export { d3, t, tx, isFr, isEs, lang };
 
 // ROOT: where assets/ and site_libs/ are (this file lives in assets/js/). HERE: where the pages are, and in a protected

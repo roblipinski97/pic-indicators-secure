@@ -310,5 +310,6 @@ export const FR = {
   "Charts side by side (1 to 6)": "Graphiques côte à côte (1 à 6)",
   "Height of each chart, in pixels": "Hauteur de chaque graphique, en pixels",
   "Usual height": "Hauteur habituelle",
-  "Drag to make the charts taller or shorter": "Faites glisser pour agrandir ou réduire la hauteur des graphiques"
+  "Drag to make the charts taller or shorter": "Faites glisser pour agrandir ou réduire la hauteur des graphiques",
+  "Dashed vertical line = median": "Ligne verticale en tirets = médiane"
 };
