@@ -5,9 +5,9 @@
 import { d3, loadMeta, loadGrid, params, setParams, pageUrl, segmented, tabs, fillSelect, responsive, onColours,
   esc, pct, num, plural, flagImg, flagUrl, dotSvg, dotLegend, scoreColor, darker, gradeChip, answerParts, htmlTips,
   svgButton, showError, SECTORS, cssVar, lpSeries, allSeries, lpColour, pal, isDark, withTip, sectorLabel, t, tx,
-  loadAnswers, domainOf, tip, itemText, masked, onAnon, regionIcon } from "../core.js?v=8f6057aa68";
-import { drawRidges } from "../charts/ridges.js?v=8f6057aa68";
-import { drawLpScatters } from "../charts/scatter.js?v=8f6057aa68";
+  loadAnswers, domainOf, tip, itemText, masked, onAnon, regionMenu } from "../core.js?v=6ffff974ff";
+import { drawRidges } from "../charts/ridges.js?v=6ffff974ff";
+import { drawLpScatters } from "../charts/scatter.js?v=6ffff974ff";
 
 const $ = id => document.getElementById(id);
 const CHEV = `<svg class="chev" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -113,7 +113,7 @@ try {
   segmented($("sector"), [{ value: "HRM", html: sectorLabel("HRM") }, { value: "PFM", html: sectorLabel("PFM") }], sector, v => { sector = v; open.clear(); load(); });
   fillSelect($("region"), [{ value: "", label: t("All regions") }, ...regions.map(r => ({ value: r, label: t(r) }))], region);
   $("region").addEventListener("change", e => { region = e.target.value; setParams({ r: region || null }); draw(); });
-  regionIcon($("region"));
+  regionMenu($("region"));
   segmented($("order"), [{ value: "name", label: t("Name") }, { value: "score", label: t("Score") }, { value: "answered", label: t("Share answered") }], order, v => { order = v; setParams({ o: v === "name" ? null : v }); draw(); });
   tabs($("tabs"), [{ value: "grid", label: t("Question by question") }, { value: "dist", label: t("Distribution of scores") },
     { value: "lp", label: t("De jure against de facto") }, { value: "missing", label: t("I don't know answers") }].filter(x => VIEWS.includes(x.value)), view, v => { view = v; showView(); });

@@ -1,6 +1,6 @@
 // Shared code for every page: data loading, colours, flags, tooltips, URL state and small controls.
-import * as d3 from "./vendor/d3.bundle.js?v=8f6057aa68";
-import { t, tx, isFr, isEs, lang } from "./i18n.js?v=8f6057aa68";
+import * as d3 from "./vendor/d3.bundle.js?v=6ffff974ff";
+import { t, tx, isFr, isEs, lang } from "./i18n.js?v=6ffff974ff";
 export { d3, t, tx, isFr, isEs, lang };
 
 // ROOT: where assets/ and site_libs/ are (this file lives in assets/js/). HERE: where the pages are, and in a protected
@@ -466,47 +466,77 @@ export function masked(meta, c) {
 
 /* ---------------------------------------------------------------- World Bank region icons */
 
-// a small globe left of the World Bank region menu, with the chosen region filled in; the pictures are made by
-// prep/region_icons.R (one for the light and one for the dark background; "all" when no region is chosen)
+// small globes with a World Bank region filled in, made by prep/region_icons.R: one picture for the light and one for
+// the dark background (CSS shows the right one); "all" (every country filled) when no region is chosen
 const REGION_CODE = {
   "East Asia and Pacific": "eap", "Europe and Central Asia": "eca", "Latin America and Caribbean": "lac",
   "Middle East and North Africa": "menaap", "Middle East, North Africa, Afghanistan and Pakistan": "menaap",
   "North America": "nar", "South Asia": "sar", "Sub-Saharan Africa": "ssa"
 };
-export function regionIcon(sel) {
-  if (!sel || sel.parentElement.classList.contains("rg-pick")) return () => {};
-  const wrap = document.createElement("div");
-  wrap.className = "rg-pick";
-  const ico = document.createElement("span");
-  ico.className = "rg-icon";
-  ico.setAttribute("aria-hidden", "true");
-  ico.innerHTML = `<img class="rg-l" alt="" width="32" height="32"><img class="rg-d" alt="" width="32" height="32">`;
-  sel.replaceWith(wrap);
-  wrap.append(ico, sel);
-  // the menu widens when the chosen name is longer than its usual width ("Middle East, North Africa, Afghanistan and
-  // Pakistan"), so the name is never cut; back to the usual width otherwise, and full width on phones as before
-  const narrow = matchMedia("(max-width: 720px)");
-  let pen = null;
-  const fit = () => {
-    sel.style.width = "";
-    const o = sel.options[sel.selectedIndex];
-    if (narrow.matches || !o) return;
-    const cs = getComputedStyle(sel);
-    pen = pen || document.createElement("canvas").getContext("2d");
-    pen.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-    const need = Math.ceil(pen.measureText(o.text).width + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) +
-      parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth) + 26);   // 26 px: the browser's own arrow
-    if (need > sel.offsetWidth) sel.style.width = need + "px";
-  };
+/** The small globe of a region (its English name, as in the data; "" for all regions), size in px. */
+export function regionIconHtml(region, size = 24) {
+  const k = REGION_CODE[region] || "all";
+  return `<span class="rg-icon" style="--rg:${size}px" aria-hidden="true">` +
+    `<img class="rg-l" alt="" src="${ROOT}assets/img/regions/${k}-light.png"><img class="rg-d" alt="" src="${ROOT}assets/img/regions/${k}-dark.png"></span>`;
+}
+
+/** The World Bank region menu with each region's globe inside it (a native select cannot show pictures), built like
+ * the country menu: a button with the chosen region's globe and name, and a list of globes and names. The page's own
+ * <select> stays, hidden, and keeps the value: each choice is written to it with a "change" event, so the pages read
+ * and watch it as before. Arrow keys, Enter, Escape and first letters work. */
+export function regionMenu(sel) {
+  if (!sel || sel.dataset.menu) return () => {};
+  sel.dataset.menu = "1";
+  const CH = `<svg class="cm-chev" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2 4.5 6 8.5l4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
+  const uid = "rm" + Math.random().toString(36).slice(2, 8);
+  const field = document.createElement("div");
+  field.className = "cmenu-wrap rmenu";
+  field.innerHTML = `<button type="button" class="cmenu-btn" id="${sel.id}-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="${uid}"><span class="rm-ico"></span><span class="cm-name"></span>${CH}</button>` +
+    `<ul class="cmenu" id="${uid}" role="listbox" tabindex="-1" hidden></ul>`;
+  sel.after(field);
+  sel.style.display = "none";
+  // the label now names the button
+  const lab = document.querySelector(`label[for="${sel.id}"]`);
+  if (lab) lab.htmlFor = `${sel.id}-btn`;
+  const btn = field.querySelector("button"), list = field.querySelector("ul"), ico = btn.querySelector(".rm-ico"), name = btn.querySelector(".cm-name");
+  const items = () => [...sel.options].map(o => ({ v: o.value, label: o.text }));
+  let hi = -1;
   const sync = () => {
-    const k = REGION_CODE[sel.value] || "all";
-    ico.querySelector(".rg-l").src = `${ROOT}assets/img/regions/${k}-light.png`;
-    ico.querySelector(".rg-d").src = `${ROOT}assets/img/regions/${k}-dark.png`;
-    fit();
+    const o = sel.options[sel.selectedIndex];
+    ico.innerHTML = regionIconHtml(o ? o.value : "", 24);
+    name.textContent = o ? o.text : "";
   };
+  const render = () => {
+    list.innerHTML = items().map((o, i) => `<li role="option" id="${uid}-${i}" data-i="${i}" aria-selected="${o.v === sel.value}"${i === hi ? ' class="hi"' : ""}>${regionIconHtml(o.v, 26)}<span>${esc(o.label)}</span></li>`).join("");
+    if (hi >= 0) { const el = list.children[hi]; if (el) { el.scrollIntoView({ block: "nearest" }); list.setAttribute("aria-activedescendant", el.id); } }
+  };
+  const open = () => { hi = Math.max(0, sel.selectedIndex); list.hidden = false; btn.setAttribute("aria-expanded", "true"); render(); list.focus(); };
+  const close = (focus = true) => { list.hidden = true; btn.setAttribute("aria-expanded", "false"); if (focus) btn.focus(); };
+  const choose = i => {
+    close();
+    const o = items()[i];
+    if (o && o.v !== sel.value) { sel.value = o.v; sync(); sel.dispatchEvent(new Event("change", { bubbles: true })); }
+  };
+  btn.addEventListener("click", () => (list.hidden ? open() : close()));
+  btn.addEventListener("keydown", e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); open(); } });
+  list.addEventListener("click", e => { const li = e.target.closest("li"); if (li) choose(+li.dataset.i); });
+  list.addEventListener("keydown", e => {
+    const n = sel.options.length;
+    if (e.key === "ArrowDown") { e.preventDefault(); hi = Math.min(n - 1, hi + 1); render(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); hi = Math.max(0, hi - 1); render(); }
+    else if (e.key === "Home") { e.preventDefault(); hi = 0; render(); }
+    else if (e.key === "End") { e.preventDefault(); hi = n - 1; render(); }
+    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(hi); }
+    else if (e.key === "Escape" || e.key === "Tab") { close(e.key === "Escape"); }
+    else if (/^[a-z]$/i.test(e.key)) {
+      const L = items().map(o => o.label[0].toLowerCase()), k = e.key.toLowerCase();
+      const j = L.findIndex((x, i) => i > hi && x === k), j0 = L.indexOf(k);
+      hi = j >= 0 ? j : j0 >= 0 ? j0 : hi; render();
+    }
+  });
+  document.addEventListener("click", e => { if (!field.contains(e.target) && !list.hidden) close(false); });
+  // a value set by the page itself (e.g. from the address) is shown too
   sel.addEventListener("change", sync);
-  narrow.addEventListener("change", fit);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
   sync();
   return sync;
 }

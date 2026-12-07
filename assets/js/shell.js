@@ -1,8 +1,8 @@
 // Adds the light/dark switch, the colour menu and the language menu to the navbar on every page, translates the menu
 // and the page title when French is chosen, and swaps logos for the dark background.
-import { PALETTES, paletteKey, themeKey, setPalette, setTheme, onColours, scoreColor, esc, ROOT, anonOn, setAnon } from "./core.js?v=8f6057aa68";
-import { t, lang, LANGS, setLang, applyStatic } from "./i18n.js?v=8f6057aa68";
-import { circuitBackground } from "./circuit.js?v=8f6057aa68";
+import { PALETTES, paletteKey, themeKey, setPalette, setTheme, onColours, scoreColor, esc, ROOT, anonOn, setAnon } from "./core.js?v=6ffff974ff";
+import { t, lang, LANGS, setLang, applyStatic } from "./i18n.js?v=6ffff974ff";
+import { circuitBackground } from "./circuit.js?v=6ffff974ff";
 
 const SUN = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="4.3" fill="currentColor"/><path d="M12 2.6v2.3M12 19.1v2.3M2.6 12h2.3M19.1 12h2.3M5.4 5.4l1.6 1.6M17 17l1.6 1.6M5.4 18.6 7 17M17 7l1.6-1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 const MOON = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20.4 14.7A8.6 8.6 0 0 1 9.3 3.6a8.6 8.6 0 1 0 11.1 11.1Z" fill="currentColor"/></svg>`;
@@ -90,7 +90,7 @@ function mount() {
   tb.addEventListener("click", () => {
     tb.classList.remove("is-new");
     try { localStorage.setItem("pic-tour-seen", "1"); } catch (e) { /* no storage */ }
-    import("./tour.js?v=8f6057aa68").then(m => m.startTour(tb)).catch(e => console.error(e));
+    import("./tour.js?v=6ffff974ff").then(m => m.startTour(tb)).catch(e => console.error(e));
   });
   const lbtn = box.querySelector(".lang-btn"), lpop = box.querySelector(".lang-pop");
   const lclose = () => { lpop.hidden = true; lbtn.setAttribute("aria-expanded", "false"); };

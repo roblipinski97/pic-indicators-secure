@@ -2,8 +2,8 @@
 // click the figure), how to read the results, what the pipeline could not answer and de jure against de facto
 // (a second scrolling story), the two questionnaires and the comparison with other datasets.
 import { d3, ROOT, secretUrl, loadMeta, getJSON, pal, onColours, svgFlag, withTip, pct, num, esc, flagImg, pageUrl, countryMenu,
-  plural, showError, cssVar, SECTORS, sectorIcon, sectorLabel, lineIcon, segmented, t, tx, isFr, isEs } from "../core.js?v=8f6057aa68";
-import { hexMap } from "../charts/hexmap.js?v=8f6057aa68";
+  plural, showError, cssVar, SECTORS, sectorIcon, sectorLabel, lineIcon, segmented, t, tx, isFr, isEs, regionIconHtml } from "../core.js?v=6ffff974ff";
+import { hexMap } from "../charts/hexmap.js?v=6ffff974ff";
 
 const $ = id => document.getElementById(id);
 const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -117,7 +117,7 @@ try {
       ? tx("The PIC Indicators project is being piloted in {n} countries across all seven World Bank regions.", "Le projet des indicateurs PIC est testé dans {n} pays, dans les sept régions de la Banque mondiale.", { n: C.length })
       : tx("The PIC Indicators project is being piloted in {n} countries across {r} of the seven World Bank regions.", "Le projet des indicateurs PIC est testé dans {n} pays, dans {r} des sept régions de la Banque mondiale.", { n: C.length, r: word(nReg) })}</p>
     <p>${tx("Click on a flag to see a country's profile. The map can be zoomed in and out as needed.", "Cliquez sur un drapeau pour voir le profil d'un pays. La carte peut être agrandie ou réduite selon les besoins.")}</p></div>
-    <dl class="regions">${regList.map(r => `<div><dt>${esc(t(r))}</dt><dd${inReg(r).length ? "" : ' class="none"'}>${inReg(r).length ? inReg(r).map(esc).join(", ") : tx("No pilot country", "Aucun pays pilote")}</dd></div>`).join("")}</dl>`;
+    <dl class="regions">${regList.map(r => `<div><dt>${regionIconHtml(r, 26)}<span>${esc(t(r))}</span></dt><dd${inReg(r).length ? "" : ' class="none"'}>${inReg(r).length ? inReg(r).map(esc).join(", ") : tx("No pilot country", "Aucun pays pilote")}</dd></div>`).join("")}</dl>`;
   document.querySelectorAll("[data-icon]").forEach(el => { el.innerHTML = lineIcon(el.dataset.icon, 34); });
   // ?map=caribbean adds the Caribbean countries, to test how the map handles many small islands
   const test = new URLSearchParams(location.search).get("map") === "caribbean" || window.PIC_MAP_TEST === "caribbean";
@@ -326,11 +326,18 @@ try {
     `<b>${esc(SECTORS[s].long)}</b></a></li>`).join("");
   // one Excel file per country and questionnaire; the switch chooses the questionnaire (public employment first)
   const files = (meta.downloads || []).filter(d => d.year === year);
+  // grouped by World Bank region, in the order of the regions next to the map, each under its globe and name
   const dlList = s => {
-    $("dl-c").innerHTML = meta.withData.map(c => {
+    const item = c => {
       const d = files.find(x => x.iso3 === c.iso3 && x.sector === s);
       return d ? `<li><a href="data/download/${encodeURIComponent(d.file)}" download>${flagImg(c, 20)}<span>${esc(c.name)}</span></a></li>` : "";
-    }).join("") +
+    };
+    const have = meta.withData.filter(c => files.some(x => x.iso3 === c.iso3 && x.sector === s));
+    const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
+    $("dl-c").innerHTML = WB7.filter(r => have.some(c => c.region === r)).map(r =>
+      `<li class="dl-reg">${regionIconHtml(r, 26)}<span>${esc(t(r))}</span></li>` + have.filter(c => c.region === r).sort(byName).map(item).join("")).join("") +
+      // countries without a region (none at present) at the end
+      have.filter(c => !WB7.includes(c.region)).sort(byName).map(item).join("") +
       (meta.self ? "" : `<li class="dl-all"><a href="data/download/pic_answers_${year}_${s}.csv" download>${tx("All countries in one file (CSV)", "Tous les pays dans un seul fichier (CSV)")}</a></li>`);
   };
   segmented($("dl-sector"), ["HRM", "PFM"].map(s => ({ value: s, html: sectorLabel(s, { h: 18 }) })), "HRM", dlList);

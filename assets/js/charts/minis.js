@@ -2,7 +2,7 @@
 // holding a bar (or a pie) for each shape of the radar: one for all questions, or de jure and de facto side by side.
 // Bars and pies look like the radar's shapes: the same line colour, the same light shading (`shade()`) and, where the
 // score lies, the same marker coloured by score (`marker()`); outlines are solid. One SVG, so it downloads whole.
-import { d3, scoreColor, pct, esc, withTip, t, tx } from "../core.js?v=8f6057aa68";
+import { d3, scoreColor, pct, esc, withTip, t, tx } from "../core.js?v=6ffff974ff";
 
 /** the radar's shading: its fill colour at the radar's opacity (lighter when there is one shape) */
 export const shadeOpacity = n => (n > 1 ? 0.42 : 0.6);

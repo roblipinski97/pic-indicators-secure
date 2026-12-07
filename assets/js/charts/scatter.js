@@ -1,7 +1,7 @@
 // De jure against de facto: one small scatter per area, two to a row unless the reader chooses otherwise (one on phones), as the first chart of the home
 // page's story but area by area. Each flag is a country, at its de jure score (across) and its de facto score (up);
 // below the diagonal the de facto score is lower. Flags are nudged apart so that none hides another.
-import { d3, svgFlag, withTip, esc, pct, flagImg, t, tx } from "../core.js?v=8f6057aa68";
+import { d3, svgFlag, withTip, esc, pct, flagImg, t, tx } from "../core.js?v=6ffff974ff";
 
 const W = 460, H0 = 420, M = { l: 70, r: 22, t: 20, b: 66 };   // one panel, in its own units (it scales with the page)
 const R = 11;                                                  // flag radius, ring included
