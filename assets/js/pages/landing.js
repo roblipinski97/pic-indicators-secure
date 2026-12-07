@@ -2,8 +2,8 @@
 // click the figure), how to read the results, what the pipeline could not answer and de jure against de facto
 // (a second scrolling story), the two questionnaires and the comparison with other datasets.
 import { d3, ROOT, secretUrl, loadMeta, getJSON, pal, onColours, svgFlag, withTip, pct, num, esc, flagImg, pageUrl, countryMenu,
-  plural, showError, cssVar, SECTORS, sectorIcon, sectorLabel, lineIcon, segmented, t, tx, isFr, isEs } from "../core.js";
-import { hexMap } from "../charts/hexmap.js";
+  plural, showError, cssVar, SECTORS, sectorIcon, sectorLabel, lineIcon, segmented, t, tx, isFr, isEs } from "../core.js?v=24f7967968";
+import { hexMap } from "../charts/hexmap.js?v=24f7967968";
 
 const $ = id => document.getElementById(id);
 const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

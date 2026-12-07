@@ -1,7 +1,7 @@
-// De jure against de facto: one small scatter per area, two to a row (one on phones), as the first chart of the home
+// De jure against de facto: one small scatter per area, two to a row unless the reader chooses otherwise (one on phones), as the first chart of the home
 // page's story but area by area. Each flag is a country, at its de jure score (across) and its de facto score (up);
 // below the diagonal the de facto score is lower. Flags are nudged apart so that none hides another.
-import { d3, svgFlag, withTip, esc, pct, flagImg, t, tx } from "../core.js";
+import { d3, svgFlag, withTip, esc, pct, flagImg, t, tx } from "../core.js?v=24f7967968";
 
 const W = 460, H = 420, M = { l: 70, r: 22, t: 20, b: 66 };   // one panel, in its own units (it scales with the page)
 const R = 11;                                                  // flag radius, ring included
@@ -24,8 +24,8 @@ function settle(ns, x, y, [x0, x1], [y0, y1]) {
 /**
  * panels: [{ key, label, points: [{ c, dj, df }] }]; highlight: an iso3 to ring; onClick(c) opens a country.
  */
-export function drawLpScatters(el, { panels, highlight = null, onClick = null }) {
-  el.innerHTML = `<div class="lp-grid">${panels.map((p, i) => {
+export function drawLpScatters(el, { panels, highlight = null, onClick = null, cols = 2 }) {
+  el.innerHTML = `<div class="lp-grid" style="--cols:${cols}">${panels.map((p, i) => {
     const below = p.points.filter(d => d.df < d.dj - 0.005).length;
     return `<figure class="lp-card" data-i="${i}"><figcaption><b>${esc(p.label)}</b>` +
       (p.points.length ? `<span>${tx("Below the diagonal: {a} of {b}", "Sous la diagonale : {a} sur {b}", { a: below, b: p.points.length })}</span>` : "") +

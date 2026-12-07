@@ -478,5 +478,7 @@ export const ES = {
   "Close the tour": "Cerrar el recorrido",
   "Back": "Anterior",
   "Next": "Siguiente",
-  "Done": "Terminar"
+  "Done": "Terminar",
+  "Columns": "Columnas",
+  "{n} chart(s) side by side": "{n} gráfico(s) lado a lado"
 };

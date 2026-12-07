@@ -303,5 +303,7 @@ export const FR = {
   "Close the tour": "Fermer la visite",
   "Back": "Précédent",
   "Next": "Suivant",
-  "Done": "Terminer"
+  "Done": "Terminer",
+  "Columns": "Colonnes",
+  "{n} chart(s) side by side": "{n} graphique(s) côte à côte"
 };

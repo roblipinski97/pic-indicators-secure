@@ -5,9 +5,9 @@
 import { d3, loadMeta, loadGrid, params, setParams, pageUrl, segmented, tabs, fillSelect, responsive, onColours,
   esc, pct, num, plural, flagImg, flagUrl, dotSvg, dotLegend, scoreColor, darker, gradeChip, answerParts, htmlTips,
   svgButton, showError, SECTORS, cssVar, lpSeries, allSeries, lpColour, pal, isDark, withTip, sectorLabel, t, tx,
-  loadAnswers, domainOf, tip, itemText } from "../core.js";
-import { drawRidges } from "../charts/ridges.js";
-import { drawLpScatters } from "../charts/scatter.js";
+  loadAnswers, domainOf, tip, itemText } from "../core.js?v=24f7967968";
+import { drawRidges } from "../charts/ridges.js?v=24f7967968";
+import { drawLpScatters } from "../charts/scatter.js?v=24f7967968";
 
 const $ = id => document.getElementById(id);
 const CHEV = `<svg class="chev" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -26,6 +26,31 @@ try {
   let view = VIEWS.includes(P.get("v")) ? P.get("v") : VIEWS[0];
   const distMode = { HRM: "all", PFM: "all" };   // all questions, or de jure and de facto
   let missView = P.get("m") === "bars" ? "bars" : "table";   // "I don't know" answers as a table or as bar charts
+  // charts side by side in the distribution, de jure against de facto and the bar charts of "I don't know": the reader's
+  // choice (two to start with), fewer when the page is too narrow for them to stay readable
+  const colsBy = { dist: "2", lp: "2", missing: "2" };
+  const fitCols = (k, el, minW) => Math.max(1, Math.min(+colsBy[k], Math.floor((el.clientWidth + 32) / minW)));
+  function colsPicker(host, k, redraw) {
+    const box = document.createElement("div");
+    box.className = "cols-pick";
+    box.innerHTML = `<span>${t("Columns")}</span><span class="cols-seg"></span>`;
+    host.appendChild(box);
+    segmented(box.querySelector(".cols-seg"), ["1", "2", "3", "4"].map(v => ({ value: v, label: v, title: t("{n} chart(s) side by side", { n: v }) })), colsBy[k],
+      v => { colsBy[k] = v; redraw(); });
+  }
+  // "I don't know": the share coloured with the five colours of the chosen palette (those of the answers' dots), read
+  // the other way round: 80% or more in the lowest-answer colour, under 20% in the best-answer colour; the same in the
+  // table and in the bar charts. (A smooth blend would turn the middle shares greyish, too close to "I don't know".)
+  const idkColor = v => scoreColor(1 - v);
+  // dark or white text, whichever reads better on a colour
+  const inkOn = c => {
+    const r = d3.rgb(c), f = u => { u /= 255; return u <= 0.03928 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * f(r.r) + 0.7152 * f(r.g) + 0.0722 * f(r.b) > 0.22 ? "#1b2430" : "#ffffff";
+  };
+  const idkLegend = () => {
+    const stops = [0, 0.2, 0.4, 0.6, 0.8].map(v => `${idkColor(v + 0.1)} ${v * 100}% ${v * 100 + 20}%`).join(",");
+    return `<span class="key">${t("Share of the area's points answered \"I don't know\":")}</span><span class="key">${pct(0)}<span class="ramp" style="background:linear-gradient(90deg,${stops})"></span>${pct(1)}</span>`;
+  };
   const hl = meta.byIso.has(P.get("hl")) ? P.get("hl") : meta.self;
   const open = new Set();
   let grid = null;
@@ -240,6 +265,7 @@ try {
     $("dist-tools").innerHTML = `<span id="dmode"></span>`;
     segmented($("dmode"), [{ value: "all", label: t("All questions") }, { value: "lp", label: t("De jure and de facto") }], distMode[sector], v => { distMode[sector] = v; drawDist(); });
     svgButton($("dist-tools"), () => $("dist").querySelector("svg[role=img]"), () => `pic-${sector}-${year}-distribution-of-scores`);
+    colsPicker($("dist-tools"), "dist", drawDist);
     const sw = s => `<span class="key"><svg width="24" height="12" aria-hidden="true"><rect x="1" y="1" width="22" height="10" fill="${s.fill}" stroke="${s.color}" stroke-width="1.5"/></svg>${esc(t("{label} questions", { label: s.label }))}</span>`;
     $("dist-legend").innerHTML = (lp ? series.map(sw).join("") : "") + `<span class="key">${t("Dashed vertical line: the middle country (median)")}</span>`;
     $("dist-sub").textContent = tx("Each curve is a smoothed outline of the {n}' scores in one area; the flags show where each country sits.",
@@ -247,7 +273,7 @@ try {
       (lp ? tx(" For each area, the de jure questions (about the law) are on the upper row and the de facto questions (about practice) on the lower one.",
         " Pour chaque domaine, les questions de jure (sur le droit) sont sur la ligne du haut et les questions de facto (sur la pratique) sur celle du bas.") : "");
     const go = c => { location.href = pageUrl("country.html", { c: c.iso3, s: sector }); };
-    drawRidges($("dist"), { rows, series, width: $("dist").clientWidth, highlight: hl, onClick: go });
+    drawRidges($("dist"), { rows, series, width: $("dist").clientWidth, highlight: hl, onClick: go, cols: fitCols("dist", $("dist"), 340) });
     $("dist-note").textContent = lp
       ? tx("The two curves of an area share one height scale; across areas, compare shape and position, not height. With so few countries, read the flags rather than the smooth outline.",
         "Les deux courbes d'un domaine partagent la même échelle de hauteur ; d'un domaine à l'autre, comparez la forme et la position, pas la hauteur. Avec si peu de pays, lisez les drapeaux plutôt que le contour lissé.")
@@ -268,7 +294,9 @@ try {
       (sector === "PFM" ? tx(" For public finances (PFM), the de jure and de facto labels of the questions are still provisional.",
         " Pour les finances publiques (GFP), la classification de jure et de facto des questions est encore provisoire.") : "");
     $("lp-legend").innerHTML = `<span class="key"><svg width="24" height="14" aria-hidden="true"><path d="M1,13L23,1V13Z" fill="var(--neg-tint)" stroke="none"/><line x1="1" y1="13" x2="23" y2="1" stroke="var(--ink-2)" stroke-width="1.2"/></svg>${t("De facto below de jure")}</span>`;
-    drawLpScatters($("lpchart"), { panels, highlight: hl, onClick: c => { location.href = pageUrl("country.html", { c: c.iso3, s: sector }); } });
+    $("lp-tools").innerHTML = "";
+    colsPicker($("lp-tools"), "lp", drawLp);
+    drawLpScatters($("lpchart"), { panels, highlight: hl, cols: fitCols("lp", $("lpchart"), 260), onClick: c => { location.href = pageUrl("country.html", { c: c.iso3, s: sector }); } });
     $("lp-note").textContent = tx("Countries without both scores in an area are left out of its chart. Click a flag to open the country's profile.",
       "Les pays sans les deux scores dans un domaine n'apparaissent pas dans son graphique. Cliquez sur un drapeau pour ouvrir le profil du pays.") +
       (none.length ? " " + tx("No chart for {a}: no country has both a de jure and a de facto score there.", "Pas de graphique pour {a} : aucun pays n'y a à la fois un score de jure et un score de facto.",
@@ -282,12 +310,11 @@ try {
     $("miss-tools").innerHTML = `<span id="mview"></span>`;
     segmented($("mview"), [{ value: "table", label: t("Table") }, { value: "bars", label: t("Bar charts") }], missView, v => { missView = v; setParams({ m: v === "bars" ? "bars" : null }); drawMissing(); });
     if (missView === "bars") return drawIdkBars(areas, cs, m);
-    $("miss-legend").innerHTML = "";
+    $("miss-legend").innerHTML = idkLegend();
     // countries in the order chosen above (name, score or share answered), as in the other tabs
     const rows = cs.map(c => ({ c, tot: m(c, "Total") }));
-    const idk = cssVar("--ink-3");
     const cell = r => r.idk == null ? `<span class="muted">–</span>` :
-      `<div class="mbar" title="${tx("{v} of {n} points", "{v} de {n} points", { v: pct(r.idk), n: num(r.possible) })}"><span style="width:${100 * r.idk}%;background:${idk}"></span><b>${pct(r.idk)}</b></div>`;
+      `<div class="mbar" title="${tx("{v} of {n} points", "{v} de {n} points", { v: pct(r.idk), n: num(r.possible) })}"><span style="width:${100 * r.idk}%;background:${idkColor(r.idk)}"></span><b>${pct(r.idk)}</b></div>`;
     $("missing").innerHTML = `<div class="ds-wrap" style="border:0"><table class="area-list miss-table"><thead><tr><th>${t("Country")}</th><th>${t("All areas")}</th>${areas.map(a => `<th>${esc(t(a))}</th>`).join("")}</tr></thead>
       <tbody>${rows.map(r => `<tr${r.c.iso3 === hl ? ` class="is-hl"` : ""}><td style="white-space:nowrap"><a href="${pageUrl("country.html", { c: r.c.iso3, s: sector })}" style="color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;gap:8px">${flagImg(r.c, 18)}${esc(r.c.name)}</a>
         <div class="muted" style="font-size:var(--fs-xs)">${r.tot.possible ? tx("{a} of {b} points", "{a} sur {b} points", { a: num(Math.round(r.tot.possible * r.tot.idk)), b: num(r.tot.possible) }) : ""}</div></td>
@@ -300,14 +327,11 @@ try {
   // share in the chosen palette, with the points answered "I don't know" over the points possible above each bar
   const SHORT = { "Performance evaluation": "Perf. evaluation", "Information systems": "Info. systems", "Reporting and audit": "Reporting" };
   function drawIdkBars(areas, cs, m) {
-    // the chosen palette's lowest-answer end (made dark enough to read), from very light to full
-    const end = lpColour("de facto").color, panel = cssVar("--panel") || "#fff";
-    const ramp = v => d3.interpolateLab(d3.interpolateLab(end, panel)(0.85), end)(v);
     const rows = cs.map(c => ({ c, tot: m(c, "Total") })).filter(r => r.tot.idk != null);
     const n = r => Math.round((r.possible || 0) * (r.idk || 0));
-    const stops = d3.range(0, 1.01, 0.1).map(v => `${ramp(v)} ${v * 100}%`).join(",");
-    $("miss-legend").innerHTML = `<span class="key">${t("Share of the area's points answered \"I don't know\":")}</span><span class="key">${pct(0)}<span class="ramp" style="background:linear-gradient(90deg,${stops})"></span>${pct(1)}</span><span class="key">${t("Above each bar: points answered \"I don't know\" of the points possible")}</span>`;
-    $("missing").innerHTML = `<div class="idk-grid">${rows.map(r => `<figure class="idk-card${r.c.iso3 === hl ? " is-hl" : ""}">
+    $("miss-legend").innerHTML = idkLegend() + `<span class="key">${t("Above each bar: points answered \"I don't know\" of the points possible")}</span>`;
+    colsPicker($("miss-tools"), "missing", drawMissing);
+    $("missing").innerHTML = `<div class="idk-grid" style="--cols:${fitCols("missing", $("missing"), 290)}">${rows.map(r => `<figure class="idk-card${r.c.iso3 === hl ? " is-hl" : ""}">
       <figcaption><a href="${pageUrl("country.html", { c: r.c.iso3, s: sector })}">${flagImg(r.c, 18)}${esc(r.c.name)}</a>
       <span>${tx("I don't know: {v} ({a} of {b} points)", "Je ne sais pas : {v} ({a} sur {b} points)", { v: pct(r.tot.idk), a: num(n(r.tot)), b: num(r.tot.possible) })}</span></figcaption><div class="idk-svg" data-c="${r.c.iso3}"></div></figure>`).join("")}</div>`;
     const W = Math.max(220, Math.round($("missing").querySelector(".idk-svg").clientWidth || 260)), H = 220;
@@ -325,14 +349,14 @@ try {
       const d = areas.map(a => ({ a, r: m(c, a) })).filter(z => z.r.idk != null);
       const g = svg.append("g").selectAll("g").data(d).join("g");
       g.append("rect").attr("x", z => x(z.a)).attr("width", x.bandwidth()).attr("y", z => y(z.r.idk)).attr("height", z => Math.max(0, y(0) - y(z.r.idk)))
-        .attr("fill", z => ramp(z.r.idk));
+        .attr("fill", z => idkColor(z.r.idk));
       // labels: the points above the bar, the share inside it; each is made smaller until it fits its bar, and left
       // out when it still doesn't (the tooltip and the table keep every figure)
       const bw = x.bandwidth(), step = x.step();
       g.append("text").attr("class", "lab-n").attr("x", z => x(z.a) + bw / 2).attr("y", z => y(z.r.idk) - 4).attr("text-anchor", "middle").attr("font-size", 9.5).attr("fill", "var(--ink-3)")
         .text(z => `${n(z.r)}/${z.r.possible}`);
       g.filter(z => y(0) - y(z.r.idk) > 15).append("text").attr("class", "lab-p").attr("x", z => x(z.a) + bw / 2).attr("y", z => y(z.r.idk) + 12).attr("text-anchor", "middle")
-        .attr("font-size", 10).attr("font-weight", 600).attr("fill", z => (z.r.idk > 0.55 ? "#fff" : "var(--ink)")).text(z => pct(z.r.idk));
+        .attr("font-size", 10).attr("font-weight", 600).attr("fill", z => inkOn(idkColor(z.r.idk))).text(z => pct(z.r.idk));
       const fit = (sel, maxW, minFs) => sel.each(function () {
         let fs = +this.getAttribute("font-size");
         while (this.getComputedTextLength() > maxW && fs > minFs) { fs -= 0.5; this.setAttribute("font-size", fs); }
@@ -355,6 +379,7 @@ try {
   onColours(() => { $("grid-legend").innerHTML = gridLegend(); draw(); });
   responsive($("dist"), () => { if (view === "dist") drawDist(); });
   responsive($("missing"), () => { if (view === "missing" && missView === "bars") drawMissing(); });
+  responsive($("lpchart"), () => { if (view === "lp") drawLp(); });
   showView();
   await load();
 } catch (err) { showError(document.querySelector(".pic-page"), err); }

@@ -1,6 +1,6 @@
 // Shared code for every page: data loading, colours, flags, tooltips, URL state and small controls.
-import * as d3 from "./vendor/d3.bundle.js";
-import { t, tx, isFr, isEs, lang } from "./i18n.js";
+import * as d3 from "./vendor/d3.bundle.js?v=24f7967968";
+import { t, tx, isFr, isEs, lang } from "./i18n.js?v=24f7967968";
 export { d3, t, tx, isFr, isEs, lang };
 
 // ROOT: where assets/ and site_libs/ are (this file lives in assets/js/). HERE: where the pages are, and in a protected
@@ -98,7 +98,9 @@ async function readSecret(path) {
   await unlocked;
   const name = secret.files[path];
   if (!name) throw new Error(`${path} is not part of this version`);
-  const r = await fetch(`${HERE}d/${name}.bin`);
+  // "no-cache": the browser checks with the site that its copy is still the current one (a quick "not modified" when
+  // it is), so that data from an earlier build is never used with the scripts of a newer one
+  const r = await fetch(`${HERE}d/${name}.bin`, { cache: "no-cache" });
   if (!r.ok) throw new Error(`could not load ${path} (${r.status})`);
   const blob = new Uint8Array(await r.arrayBuffer());
   return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: blob.slice(0, 12) }, secret.key, blob.slice(12)));
@@ -134,7 +136,7 @@ export function getJSON(path) {
   if (!cache.has(path)) {
     cache.set(path, SECURE && path.startsWith("data/")
       ? readSecret(path).then(b => JSON.parse(new TextDecoder().decode(b)))
-      : fetch(ROOT + path).then(r => {
+      : fetch(ROOT + path, { cache: "no-cache" }).then(r => {
         if (!r.ok) throw new Error(`could not load ${path} (${r.status})`);
         return r.json();
       }));
