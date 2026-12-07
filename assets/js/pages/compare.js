@@ -5,9 +5,9 @@
 import { d3, loadMeta, loadGrid, params, setParams, pageUrl, segmented, tabs, fillSelect, responsive, onColours,
   esc, pct, num, plural, flagImg, flagUrl, dotSvg, dotLegend, scoreColor, darker, gradeChip, answerParts, htmlTips,
   svgButton, showError, SECTORS, cssVar, lpSeries, allSeries, lpColour, pal, isDark, withTip, sectorLabel, t, tx,
-  loadAnswers, domainOf, tip, itemText, masked, onAnon, regionMenu } from "../core.js?v=6ffff974ff";
-import { drawRidges } from "../charts/ridges.js?v=6ffff974ff";
-import { drawLpScatters } from "../charts/scatter.js?v=6ffff974ff";
+  loadAnswers, domainOf, tip, itemText, masked, onAnon, regionMenu } from "../core.js?v=00a1ef613e";
+import { drawRidges } from "../charts/ridges.js?v=00a1ef613e";
+import { drawLpScatters } from "../charts/scatter.js?v=00a1ef613e";
 
 const $ = id => document.getElementById(id);
 const CHEV = `<svg class="chev" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -180,7 +180,7 @@ try {
       const qs = st.questions.filter(q => q.sec === sec.id);
       const sOpen = open.has("s:" + sec.id);
       const num = sector === "HRM" ? sec.id : String(+sec.id);
-      h += `<tr class="g-sec${sOpen ? " is-open" : ""}" data-k="s:${esc(sec.id)}"><td class="qcol">${CHEV}<span class="muted" style="font-family:'Public Sans';font-size:var(--fs-xs);margin-right:6px">${esc(num)}</span>${esc(sec.label)}</td>${cs.map(c => { const v = avg(qs, c.iso3); return `<td data-tip="sec" data-k="${esc(sec.id)}" data-c="${c.iso3}"${hlStyle(c.iso3)}>${avgDot(v)}</td>`; }).join("")}</tr>`;
+      h += `<tr class="g-sec${sOpen ? " is-open" : ""}" data-k="s:${esc(sec.id)}"><td class="qcol">${CHEV}<span class="muted" style="font-family:var(--font-text);font-size:var(--fs-xs);margin-right:6px">${esc(num)}</span>${esc(sec.label)}</td>${cs.map(c => { const v = avg(qs, c.iso3); return `<td data-tip="sec" data-k="${esc(sec.id)}" data-c="${c.iso3}"${hlStyle(c.iso3)}>${avgDot(v)}</td>`; }).join("")}</tr>`;
       if (!sOpen) return;
       sec.subsections.forEach(sub => {
         const sq = qs.filter(q => q.sub === sub.id);
@@ -427,7 +427,8 @@ try {
     $("miss-note").textContent = t("Questions an earlier answer closes count as answered (zero points).");
   }
 
-  const gridLegend = () => dotLegend() +`<span class="key"><svg width="16" height="16"><circle cx="8" cy="8" r="7" fill="${scoreColor(0.6)}" stroke="${darker(scoreColor(0.6))}"/></svg>${t("section or subsection average")}</span>`;
+  // the dots' legend only (the "section or subsection average" key was taken out on 7 Dec)
+  const gridLegend = () => dotLegend();
   $("grid-legend").innerHTML = gridLegend();
   onColours(() => { $("grid-legend").innerHTML = gridLegend(); draw(); });
   onAnon(() => { tip.unpin(); tip.hide(); draw(); });

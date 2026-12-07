@@ -1,6 +1,6 @@
 // Shared code for every page: data loading, colours, flags, tooltips, URL state and small controls.
-import * as d3 from "./vendor/d3.bundle.js?v=6ffff974ff";
-import { t, tx, isFr, isEs, lang } from "./i18n.js?v=6ffff974ff";
+import * as d3 from "./vendor/d3.bundle.js?v=00a1ef613e";
+import { t, tx, isFr, isEs, lang } from "./i18n.js?v=00a1ef613e";
 export { d3, t, tx, isFr, isEs, lang };
 
 // ROOT: where assets/ and site_libs/ are (this file lives in assets/js/). HERE: where the pages are, and in a protected
@@ -757,10 +757,13 @@ export function showError(el, err) {
 
 /* ---------------------------------------------------------------- SVG download */
 
+/** The dashboard's text font, as set at the top of pic.scss ($font-text), for chart scripts that need its name. */
+export const fontText = () => (getComputedStyle(document.documentElement).getPropertyValue("--font-text") || "").trim() || "sans-serif";
+
 export async function downloadSvg(svgNode, filename) {
   const clone = svgNode.cloneNode(true);
   clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-  clone.setAttribute("font-family", "Public Sans, Segoe UI, sans-serif");
+  clone.setAttribute("font-family", fontText());
   const src = [svgNode, ...svgNode.querySelectorAll("*")], dst = [clone, ...clone.querySelectorAll("*")];
   src.forEach((el, i) => {
     const cs = getComputedStyle(el), d = dst[i];

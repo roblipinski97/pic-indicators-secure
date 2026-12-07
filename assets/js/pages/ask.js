@@ -3,7 +3,7 @@
 // the questionnaires by its words. Every figure comes from the data files. If an AI endpoint is set in
 // assets/assistant-config.json, the reader can also send the question and the figures found to it.
 import { d3, loadMeta, loadGrid, getJSON, esc, pct, num, plural, flagImg, svgFlag, scoreColor, dotSvg, answerParts,
-  gradeChip, pageUrl, showError, SECTORS, t, tx, isFr, isEs } from "../core.js?v=6ffff974ff";
+  gradeChip, pageUrl, showError, SECTORS, t, tx, isFr, isEs } from "../core.js?v=00a1ef613e";
 
 const $ = id => document.getElementById(id);
 const fold = s => " " + String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9%\s'-]/g, " ").replace(/\s+/g, " ").trim() + " ";

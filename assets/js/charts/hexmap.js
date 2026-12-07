@@ -11,7 +11,7 @@
 // moves beside it, to the side with the least land, with a thin line back to the country. The map data (Natural
 // Earth 1:10m countries and populated places, Equal Earth projection, the frame of the GSPS dotted map) is built by
 // prep/make_world_map.R.
-import { d3, getJSON, svgFlag, withTip, t, tx, isFr, isEs } from "../core.js?v=6ffff974ff";
+import { d3, getJSON, svgFlag, withTip, t, tx, isFr, isEs, fontText } from "../core.js?v=00a1ef613e";
 
 const S0 = 6.4;       // distance between hexagon centres at the world view, in map units (the map is 960 wide)
 const KMAX = 128;     // largest zoom (an island of 30 km is then about 110 units across)
@@ -356,7 +356,7 @@ export async function hexMap(root, { marks, label }) {
       const [x, y] = T.apply([p[0], p[1]]);
       if (!inView(x, y, -4 / pxu)) continue;
       const name = (fr && p[5]) || (es && p[6]) || p[4], px = cap ? 11 : 10;
-      meas.font = `${cap ? 600 : 400} ${px}px "Public Sans", sans-serif`;
+      meas.font = `${cap ? 600 : 400} ${px}px ${fontText()}`;
       const w = meas.measureText(name).width / pxu, fs = px / pxu, r = (cap ? 2.6 : 1.9) / pxu, gap = 3 / pxu;
       let side = 1, b = [x - r - 1, y - fs * 0.62, x + r + gap + w, y + fs * 0.62];
       if (b[2] > VB.x + VB.w || hit(b)) {

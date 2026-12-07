@@ -9,8 +9,8 @@
 // data-es-... the Spanish.
 // The French questionnaire text is the validated French form; the Spanish (ESP*) is a preliminary translation by
 // Claude, not yet reviewed, hence the asterisk.
-import { FR } from "./i18n-fr.js?v=6ffff974ff";
-import { ES } from "./i18n-es.js?v=6ffff974ff";
+import { FR } from "./i18n-fr.js?v=00a1ef613e";
+import { ES } from "./i18n-es.js?v=00a1ef613e";
 
 export const LANGS = [
   { k: "en", code: "ENG", name: "English", flag: "gb" },

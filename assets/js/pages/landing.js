@@ -2,8 +2,8 @@
 // click the figure), how to read the results, what the pipeline could not answer and de jure against de facto
 // (a second scrolling story), the two questionnaires and the comparison with other datasets.
 import { d3, ROOT, secretUrl, loadMeta, getJSON, pal, onColours, svgFlag, withTip, pct, num, esc, flagImg, pageUrl, countryMenu,
-  plural, showError, cssVar, SECTORS, sectorIcon, sectorLabel, lineIcon, segmented, t, tx, isFr, isEs, regionIconHtml } from "../core.js?v=6ffff974ff";
-import { hexMap } from "../charts/hexmap.js?v=6ffff974ff";
+  plural, showError, cssVar, SECTORS, sectorIcon, sectorLabel, lineIcon, segmented, t, tx, isFr, isEs, regionIconHtml } from "../core.js?v=00a1ef613e";
+import { hexMap } from "../charts/hexmap.js?v=00a1ef613e";
 
 const $ = id => document.getElementById(id);
 const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -334,10 +334,13 @@ try {
     };
     const have = meta.withData.filter(c => files.some(x => x.iso3 === c.iso3 && x.sector === s));
     const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
+    // one column per region (globe and name, then its countries one per line); countries without a region (none at
+    // present) would come last, under no heading
+    const block = (head, cs) => `<li class="dl-reg">${head}<ul>${cs.sort(byName).map(item).join("")}</ul></li>`;
+    const others = have.filter(c => !WB7.includes(c.region));
     $("dl-c").innerHTML = WB7.filter(r => have.some(c => c.region === r)).map(r =>
-      `<li class="dl-reg">${regionIconHtml(r, 26)}<span>${esc(t(r))}</span></li>` + have.filter(c => c.region === r).sort(byName).map(item).join("")).join("") +
-      // countries without a region (none at present) at the end
-      have.filter(c => !WB7.includes(c.region)).sort(byName).map(item).join("") +
+      block(`<div class="dl-reg-h">${regionIconHtml(r, 26)}<span>${esc(t(r))}</span></div>`, have.filter(c => c.region === r))).join("") +
+      (others.length ? block("", others) : "") +
       (meta.self ? "" : `<li class="dl-all"><a href="data/download/pic_answers_${year}_${s}.csv" download>${tx("All countries in one file (CSV)", "Tous les pays dans un seul fichier (CSV)")}</a></li>`);
   };
   segmented($("dl-sector"), ["HRM", "PFM"].map(s => ({ value: s, html: sectorLabel(s, { h: 18 }) })), "HRM", dlList);
