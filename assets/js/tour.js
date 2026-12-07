@@ -6,8 +6,8 @@
 // A step: { sel: the element to outline (none: the window stands in the middle of the page), title, text (English,
 // French and Spanish; {c} is the country of the version), before: what to do first (open a tab or a section) }.
 // A step whose element is not on the page (hidden, or not in this version) is skipped.
-import { loadMeta } from "./core.js?v=f83e95f196";
-import { t, lang } from "./i18n.js?v=f83e95f196";
+import { loadMeta } from "./core.js?v=8f6057aa68";
+import { t, lang } from "./i18n.js?v=8f6057aa68";
 
 const T = (en, fr, es) => ({ en, fr, es });
 // the text in the reader's language, with the country's name ("Philippines'" rather than "Philippines's")
@@ -213,6 +213,10 @@ const STEPS = {
       text: T("The share of each area's points on questions answered \"I don't know\": where no evidence was found. These questions are left out of the scores, so a high share means a score that rests on fewer questions.",
         "La part des points de chaque domaine sur des questions « Je ne sais pas » : là où aucune preuve n'a été trouvée. Ces questions sont exclues des scores : une part élevée signifie un score qui repose sur moins de questions.",
         "La proporción de los puntos de cada área en preguntas respondidas «No sé»: donde no se encontró evidencia. Estas preguntas quedan fuera de los puntajes, así que una proporción alta significa un puntaje basado en menos preguntas.") },
+    { sel: ".anon-btn", title: T("Anonymize, for screenshots", "Anonymiser, pour les captures d'écran", "Anonimizar, para capturas de pantalla"),
+      text: T("Press Anonymize before taking screenshots: in this page's table and charts every country becomes a light grey dot named \"Country 1\", \"Country 2\" and so on. Press it again to bring the flags and names back. The map, the country profiles and the downloads are not affected.",
+        "Appuyez sur Anonymiser avant de faire des captures d'écran : dans le tableau et les graphiques de cette page, chaque pays devient un point gris clair nommé « Pays 1 », « Pays 2 », etc. Appuyez de nouveau pour retrouver les drapeaux et les noms. La carte, les profils de pays et les téléchargements ne changent pas.",
+        "Pulse Anonimizar antes de hacer capturas de pantalla: en la tabla y los gráficos de esta página cada país se convierte en un punto gris claro llamado «País 1», «País 2», etc. Púlselo de nuevo para recuperar las banderas y los nombres. El mapa, los perfiles de país y las descargas no cambian.") },
     END
   ] : [
     { title: T("Compare countries", "Comparer les pays", "Comparar países"),
@@ -247,6 +251,10 @@ const STEPS = {
       text: T("Point at a dot for the country's answer, its evidence grade, the quoted passage, the source and the rationale (or, for a hollow dot, why it is not scored). Click the dot to keep the box open and use its links.",
         "Pointez un point pour la réponse du pays, la note des preuves, le passage cité, la source et la justification (ou, pour un point creux, pourquoi il n'est pas noté). Cliquez sur le point pour garder la fenêtre ouverte et utiliser ses liens.",
         "Señale un punto para ver la respuesta del país, la calificación de la evidencia, el pasaje citado, la fuente y la justificación (o, para un punto hueco, por qué no tiene puntaje). Haga clic en el punto para mantener el recuadro abierto y usar sus enlaces.") },
+    { sel: ".anon-btn", title: T("Anonymize, for screenshots", "Anonymiser, pour les captures d'écran", "Anonimizar, para capturas de pantalla"),
+      text: T("Press Anonymize before taking screenshots: in this page's table and charts every country becomes a light grey dot named \"Country 1\", \"Country 2\" and so on. Press it again to bring the flags and names back. The map, the country profiles and the downloads are not affected.",
+        "Appuyez sur Anonymiser avant de faire des captures d'écran : dans le tableau et les graphiques de cette page, chaque pays devient un point gris clair nommé « Pays 1 », « Pays 2 », etc. Appuyez de nouveau pour retrouver les drapeaux et les noms. La carte, les profils de pays et les téléchargements ne changent pas.",
+        "Pulse Anonimizar antes de hacer capturas de pantalla: en la tabla y los gráficos de esta página cada país se convierte en un punto gris claro llamado «País 1», «País 2», etc. Púlselo de nuevo para recuperar las banderas y los nombres. El mapa, los perfiles de país y las descargas no cambian.") },
     END
   ],
 

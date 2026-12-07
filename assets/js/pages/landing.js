@@ -2,8 +2,8 @@
 // click the figure), how to read the results, what the pipeline could not answer and de jure against de facto
 // (a second scrolling story), the two questionnaires and the comparison with other datasets.
 import { d3, ROOT, secretUrl, loadMeta, getJSON, pal, onColours, svgFlag, withTip, pct, num, esc, flagImg, pageUrl, countryMenu,
-  plural, showError, cssVar, SECTORS, sectorIcon, sectorLabel, lineIcon, segmented, t, tx, isFr, isEs } from "../core.js?v=f83e95f196";
-import { hexMap } from "../charts/hexmap.js?v=f83e95f196";
+  plural, showError, cssVar, SECTORS, sectorIcon, sectorLabel, lineIcon, segmented, t, tx, isFr, isEs } from "../core.js?v=8f6057aa68";
+import { hexMap } from "../charts/hexmap.js?v=8f6057aa68";
 
 const $ = id => document.getElementById(id);
 const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -102,8 +102,10 @@ try {
   $("jump").querySelector("button").setAttribute("aria-labelledby", "jump-label");
 
   /* ------------------------------------------------------------ the map: the pilot countries, nothing else */
-  // the seven World Bank regions, in the order of the Bank's own legends; a region without a pilot country is still listed
-  const WB7 = ["East Asia and Pacific", "Europe and Central Asia", "Latin America and Caribbean", "Middle East and North Africa",
+  // the seven World Bank regions, in the order of the Bank's own legends; a region without a pilot country is still listed.
+  // Since July 2025 Afghanistan and Pakistan are in "Middle East, North Africa, Afghanistan and Pakistan" (no longer South Asia)
+  const WB7 = ["East Asia and Pacific", "Europe and Central Asia", "Latin America and Caribbean",
+    "Middle East, North Africa, Afghanistan and Pakistan",
     "North America", "South Asia", "Sub-Saharan Africa"];
   const inReg = r => C.filter(c => c.region === r).map(c => c.name).sort((a, b) => a.localeCompare(b));
   // in a country's version only that country is named; the number of regions comes with the data

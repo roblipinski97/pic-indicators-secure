@@ -1,6 +1,6 @@
 // Shared code for every page: data loading, colours, flags, tooltips, URL state and small controls.
-import * as d3 from "./vendor/d3.bundle.js?v=f83e95f196";
-import { t, tx, isFr, isEs, lang } from "./i18n.js?v=f83e95f196";
+import * as d3 from "./vendor/d3.bundle.js?v=8f6057aa68";
+import { t, tx, isFr, isEs, lang } from "./i18n.js?v=8f6057aa68";
 export { d3, t, tx, isFr, isEs, lang };
 
 // ROOT: where assets/ and site_libs/ are (this file lives in assets/js/). HERE: where the pages are, and in a protected
@@ -317,12 +317,6 @@ export const allSeries = () => ({ key: "all", label: t("All scored questions"), 
 export function scoreColor(s) {
   return d3.scaleThreshold().domain([0.2, 0.4, 0.6, 0.8]).range(pal().dots)(s);
 }
-// a softer colour for a score, for bars: the palette read continuously (in Lab) from 20% to 80% of the way along it,
-// so the strongest colours at both ends are not used
-export function scoreColorSoft(s, lo = 0.2, hi = 0.8) {
-  const ramp = d3.piecewise(d3.interpolateLab, pal().dots);
-  return d3.color(ramp(lo + (hi - lo) * Math.max(0, Math.min(1, s)))).formatHex();
-}
 export const darker = c => d3.lab(c).darker(isDark() ? -0.6 : 0.9).formatHex();
 
 // Five kinds of answer shown with a dot
@@ -434,6 +428,87 @@ export function svgFlag(sel, c, r, { ring = "var(--panel)", ringWidth = 2, edge 
   // a thin grey edge so that neighbouring flags, and white or pale flags, stand apart
   if (edge) g.append("circle").attr("class", "edge").attr("r", r + ringWidth).attr("fill", "none").attr("stroke", "var(--ink-4)").attr("stroke-width", 0.9);
   return g;
+}
+
+/* ---------------------------------------------------------------- anonymize (for screenshots) */
+
+// The Anonymize button in the header (shell.js). While it is on, the table and the charts of the Compare page show
+// every country as a light grey dot named "Country 1", "Country 2"… (code C01, C02…), so that a screenshot names no
+// country. The map, the country profiles, the menus and the downloads stay as they are. The numbers follow a fixed
+// shuffled order, not the alphabet; in a country's version the other countries keep their numbers and the country
+// itself takes the next one. The choice is kept in this browser until the button is pressed again.
+const ANON_KEY = "pic-anonymize";
+let anonState = (() => { try { return localStorage.getItem(ANON_KEY) === "1"; } catch (e) { return false; } })();
+export const anonOn = () => anonState;
+export function setAnon(on) {
+  anonState = !!on;
+  try { if (anonState) localStorage.setItem(ANON_KEY, "1"); else localStorage.removeItem(ANON_KEY); } catch (e) { /* kept for this page only */ }
+  window.dispatchEvent(new CustomEvent("pic:anon", { detail: anonState }));
+}
+export const onAnon = fn => window.addEventListener("pic:anon", () => fn(anonState));
+// a fixed order that is not the alphabet: countries sorted by a hash of their code
+const codeHash = s => { let h = 2166136261; for (const ch of "pic|" + s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+let anonNumbers = null;
+/** The country as the Compare page's table and charts show it: itself, or (Anonymize on) a copy with no flag (so it
+ * gets the grey circle), "Country n" as its name and Cnn as its code. The copy keeps the ISO code (c.iso3), so data,
+ * links and highlighting still find it; c.code is what is written on screen. */
+export function masked(meta, c) {
+  if (!anonState || !c || c.anon) return c;
+  if (!anonNumbers) {
+    anonNumbers = new Map(meta.countries.filter(x => x.anon).map(x => [x.iso3, +String(x.iso3).replace(/\D/g, "")]));
+    let next = Math.max(0, ...anonNumbers.values());
+    meta.countries.filter(x => !x.anon).sort((a, b) => codeHash(a.iso3) - codeHash(b.iso3)).forEach(x => anonNumbers.set(x.iso3, ++next));
+  }
+  const n = anonNumbers.get(c.iso3) ?? 0;
+  const word = { en: "Country", fr: "Pays", es: "País" }[lang()] || "Country";
+  return { ...c, name: `${word} ${n}`, flag: null, iso2: null, anon: true, code: `C${String(n).padStart(2, "0")}` };
+}
+
+/* ---------------------------------------------------------------- World Bank region icons */
+
+// a small globe left of the World Bank region menu, with the chosen region filled in; the pictures are made by
+// prep/region_icons.R (one for the light and one for the dark background; "all" when no region is chosen)
+const REGION_CODE = {
+  "East Asia and Pacific": "eap", "Europe and Central Asia": "eca", "Latin America and Caribbean": "lac",
+  "Middle East and North Africa": "menaap", "Middle East, North Africa, Afghanistan and Pakistan": "menaap",
+  "North America": "nar", "South Asia": "sar", "Sub-Saharan Africa": "ssa"
+};
+export function regionIcon(sel) {
+  if (!sel || sel.parentElement.classList.contains("rg-pick")) return () => {};
+  const wrap = document.createElement("div");
+  wrap.className = "rg-pick";
+  const ico = document.createElement("span");
+  ico.className = "rg-icon";
+  ico.setAttribute("aria-hidden", "true");
+  ico.innerHTML = `<img class="rg-l" alt="" width="32" height="32"><img class="rg-d" alt="" width="32" height="32">`;
+  sel.replaceWith(wrap);
+  wrap.append(ico, sel);
+  // the menu widens when the chosen name is longer than its usual width ("Middle East, North Africa, Afghanistan and
+  // Pakistan"), so the name is never cut; back to the usual width otherwise, and full width on phones as before
+  const narrow = matchMedia("(max-width: 720px)");
+  let pen = null;
+  const fit = () => {
+    sel.style.width = "";
+    const o = sel.options[sel.selectedIndex];
+    if (narrow.matches || !o) return;
+    const cs = getComputedStyle(sel);
+    pen = pen || document.createElement("canvas").getContext("2d");
+    pen.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const need = Math.ceil(pen.measureText(o.text).width + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) +
+      parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth) + 26);   // 26 px: the browser's own arrow
+    if (need > sel.offsetWidth) sel.style.width = need + "px";
+  };
+  const sync = () => {
+    const k = REGION_CODE[sel.value] || "all";
+    ico.querySelector(".rg-l").src = `${ROOT}assets/img/regions/${k}-light.png`;
+    ico.querySelector(".rg-d").src = `${ROOT}assets/img/regions/${k}-dark.png`;
+    fit();
+  };
+  sel.addEventListener("change", sync);
+  narrow.addEventListener("change", fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  sync();
+  return sync;
 }
 
 /* ---------------------------------------------------------------- tooltip */

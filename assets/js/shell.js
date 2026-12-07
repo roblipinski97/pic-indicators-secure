@@ -1,8 +1,8 @@
 // Adds the light/dark switch, the colour menu and the language menu to the navbar on every page, translates the menu
 // and the page title when French is chosen, and swaps logos for the dark background.
-import { PALETTES, paletteKey, themeKey, setPalette, setTheme, onColours, scoreColor, esc, ROOT } from "./core.js?v=f83e95f196";
-import { t, lang, LANGS, setLang, applyStatic } from "./i18n.js?v=f83e95f196";
-import { circuitBackground } from "./circuit.js?v=f83e95f196";
+import { PALETTES, paletteKey, themeKey, setPalette, setTheme, onColours, scoreColor, esc, ROOT, anonOn, setAnon } from "./core.js?v=8f6057aa68";
+import { t, lang, LANGS, setLang, applyStatic } from "./i18n.js?v=8f6057aa68";
+import { circuitBackground } from "./circuit.js?v=8f6057aa68";
 
 const SUN = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="4.3" fill="currentColor"/><path d="M12 2.6v2.3M12 19.1v2.3M2.6 12h2.3M19.1 12h2.3M5.4 5.4l1.6 1.6M17 17l1.6 1.6M5.4 18.6 7 17M17 7l1.6-1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 const MOON = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20.4 14.7A8.6 8.6 0 0 1 9.3 3.6a8.6 8.6 0 1 0 11.1 11.1Z" fill="currentColor"/></svg>`;
@@ -25,8 +25,20 @@ function swapLogos() {
   });
 }
 
+// an eye with a line through it: the Anonymize button
+const HIDE = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.8" fill="currentColor"/><path d="M4 20 20 4" stroke="var(--anon-slash, currentColor)" stroke-width="2.2" stroke-linecap="round"/></svg>`;
 const CHEV = `<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 4.5 6 8.5l4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
 const flag = L => `<img class="lang-flag" src="${ROOT}assets/flags/${L.flag}.svg" width="18" height="18" alt="">`;
+
+// language: a flag and a three-letter code, at the right end of the top row
+const LANG_MENU = cur =>
+  `<div class="pal-menu lang-menu">` +
+    `<button type="button" class="pal-btn lang-btn" aria-haspopup="true" aria-expanded="false" title="${t("Language")}" aria-label="${t("Language")}: ${cur.name}">${flag(cur)}<span class="lbl">${cur.code}</span>${CHEV}</button>` +
+    `<div class="pal-pop lang-pop" role="menu" hidden>` +
+      LANGS.map(L => `<button type="button" role="menuitemradio" data-l="${L.k}" aria-checked="${L.k === lang()}"${L.note ? ` title="${L.note}"` : ""}>${flag(L)}<b>${L.code}</b><span>${L.name}</span></button>`).join("") +
+      LANGS.filter(L => L.note).map(L => `<p class="lang-note">${L.note}</p>`).join("") +
+    `</div>` +
+  `</div>`;
 
 // the menu, the page title and the attributes marked on the page, in French
 const NAV = { "index.html": "Home", "country.html": "Country profiles", "compare.html": "Compare countries", "ask.html": "Ask the data", "feedback.html": "Feedback" };
@@ -47,9 +59,15 @@ function mount() {
   const cur = LANGS.find(L => L.k === lang());
   const box = document.createElement("div");
   box.className = "look";
+  // two rows: Anonymize, the tour and the language on top; the light/dark switch and the colours under them
   box.innerHTML =
+    `<div class="look-row look-top">` +
+    // Anonymize: grey dots and "Country n" instead of flags and names in the tables and charts of Compare countries
+    `<button type="button" class="anon-btn" aria-pressed="${anonOn()}" title="${t("Show every country as a grey dot named Country 1, 2… in the table and charts of Compare countries, for screenshots that name no country. Press again to bring the flags back.")}"><span class="ico">${HIDE}</span><span class="lbl">${t("Anonymize")}</span></button>` +
     // the guided tour of the page (tour.js, loaded when first asked for)
     `<button type="button" class="tour-btn" title="${t("Guided tour of this page")}" aria-label="${t("Guided tour of this page")}"><span class="q" aria-hidden="true">?</span><span class="lbl">${t("Tour")}</span></button>` +
+    LANG_MENU(cur) +
+    `</div><div class="look-row look-bottom">` +
     `<div class="theme-switch" role="group" aria-label="${t("Light or dark background")}">` +
       `<button type="button" data-t="light" title="${t("Light background")}" aria-label="${t("Light background")}" aria-pressed="${themeKey() === "light"}">${SUN}</button>` +
       `<button type="button" data-t="dark" title="${t("Dark background")}" aria-label="${t("Dark background")}" aria-pressed="${themeKey() === "dark"}">${MOON}</button>` +
@@ -62,22 +80,17 @@ function mount() {
         `<p class="pal-note">${t("The better answer is always the blue, green, teal or olive end; in World Bank blues, the strongest blue.")}</p>` +
       `</div>` +
     `</div>` +
-    // language: a flag and a three-letter code, right of the colours
-    `<div class="pal-menu lang-menu">` +
-      `<button type="button" class="pal-btn lang-btn" aria-haspopup="true" aria-expanded="false" title="${t("Language")}" aria-label="${t("Language")}: ${cur.name}">${flag(cur)}<span class="lbl">${cur.code}</span>${CHEV}</button>` +
-      `<div class="pal-pop lang-pop" role="menu" hidden>` +
-        LANGS.map(L => `<button type="button" role="menuitemradio" data-l="${L.k}" aria-checked="${L.k === lang()}"${L.note ? ` title="${L.note}"` : ""}>${flag(L)}<b>${L.code}</b><span>${L.name}</span></button>`).join("") +
-        LANGS.filter(L => L.note).map(L => `<p class="lang-note">${L.note}</p>`).join("") +
-      `</div>` +
     `</div>`;
   nav.appendChild(box);
+  const ab = box.querySelector(".anon-btn");
+  ab.addEventListener("click", () => { setAnon(!anonOn()); ab.setAttribute("aria-pressed", String(anonOn())); });
   // the tour button: a small dot on it until the reader has opened the tour once (in this browser)
   const tb = box.querySelector(".tour-btn");
   try { if (!localStorage.getItem("pic-tour-seen")) tb.classList.add("is-new"); } catch (e) { /* no storage */ }
   tb.addEventListener("click", () => {
     tb.classList.remove("is-new");
     try { localStorage.setItem("pic-tour-seen", "1"); } catch (e) { /* no storage */ }
-    import("./tour.js?v=f83e95f196").then(m => m.startTour(tb)).catch(e => console.error(e));
+    import("./tour.js?v=8f6057aa68").then(m => m.startTour(tb)).catch(e => console.error(e));
   });
   const lbtn = box.querySelector(".lang-btn"), lpop = box.querySelector(".lang-pop");
   const lclose = () => { lpop.hidden = true; lbtn.setAttribute("aria-expanded", "false"); };
@@ -86,7 +99,8 @@ function mount() {
   document.addEventListener("keydown", ev => { if (ev.key === "Escape") lclose(); });
   lpop.querySelectorAll("button[data-l]").forEach(b => b.addEventListener("click", () => { lclose(); if (b.dataset.l !== lang()) setLang(b.dataset.l); }));
 
-  const btn = box.querySelector(".pal-btn"), pop = box.querySelector(".pal-pop");
+  const cmenu = box.querySelector(".pal-menu:not(.lang-menu)");
+  const btn = cmenu.querySelector(".pal-btn"), pop = cmenu.querySelector(".pal-pop");
   function close() { pop.hidden = true; btn.setAttribute("aria-expanded", "false"); }
   const paint = () => {
     btn.querySelector(".swatch").innerHTML = swatch(paletteKey());
@@ -96,7 +110,7 @@ function mount() {
     swapLogos();
   };
   btn.addEventListener("click", ev => { ev.stopPropagation(); box.querySelector(".lang-pop").hidden = true; pop.hidden = !pop.hidden; btn.setAttribute("aria-expanded", String(!pop.hidden)); });
-  document.addEventListener("click", ev => { if (!box.querySelector(".pal-menu").contains(ev.target)) close(); });
+  document.addEventListener("click", ev => { if (!cmenu.contains(ev.target)) close(); });
   document.addEventListener("keydown", ev => { if (ev.key === "Escape") close(); });
   pop.querySelectorAll("button[data-k]").forEach(b => b.addEventListener("click", () => { setPalette(b.dataset.k); close(); }));
   box.querySelectorAll(".theme-switch button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.t)));

@@ -5,9 +5,9 @@
 import { d3, loadMeta, loadGrid, params, setParams, pageUrl, segmented, tabs, fillSelect, responsive, onColours,
   esc, pct, num, plural, flagImg, flagUrl, dotSvg, dotLegend, scoreColor, darker, gradeChip, answerParts, htmlTips,
   svgButton, showError, SECTORS, cssVar, lpSeries, allSeries, lpColour, pal, isDark, withTip, sectorLabel, t, tx,
-  loadAnswers, domainOf, tip, itemText } from "../core.js?v=f83e95f196";
-import { drawRidges } from "../charts/ridges.js?v=f83e95f196";
-import { drawLpScatters } from "../charts/scatter.js?v=f83e95f196";
+  loadAnswers, domainOf, tip, itemText, masked, onAnon, regionIcon } from "../core.js?v=8f6057aa68";
+import { drawRidges } from "../charts/ridges.js?v=8f6057aa68";
+import { drawLpScatters } from "../charts/scatter.js?v=8f6057aa68";
 
 const $ = id => document.getElementById(id);
 const CHEV = `<svg class="chev" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -113,10 +113,11 @@ try {
   segmented($("sector"), [{ value: "HRM", html: sectorLabel("HRM") }, { value: "PFM", html: sectorLabel("PFM") }], sector, v => { sector = v; open.clear(); load(); });
   fillSelect($("region"), [{ value: "", label: t("All regions") }, ...regions.map(r => ({ value: r, label: t(r) }))], region);
   $("region").addEventListener("change", e => { region = e.target.value; setParams({ r: region || null }); draw(); });
+  regionIcon($("region"));
   segmented($("order"), [{ value: "name", label: t("Name") }, { value: "score", label: t("Score") }, { value: "answered", label: t("Share answered") }], order, v => { order = v; setParams({ o: v === "name" ? null : v }); draw(); });
   tabs($("tabs"), [{ value: "grid", label: t("Question by question") }, { value: "dist", label: t("Distribution of scores") },
     { value: "lp", label: t("De jure against de facto") }, { value: "missing", label: t("I don't know answers") }].filter(x => VIEWS.includes(x.value)), view, v => { view = v; showView(); });
-  if (meta.self) { $("region").closest(".field, label, div").hidden = true; }
+  if (meta.self) { $("region").closest(".field").hidden = true; }
 
   function showView() {
     ["grid", "dist", "lp", "missing"].forEach(k => { $("view-" + k).hidden = k !== view; });
@@ -133,7 +134,9 @@ try {
   /* ------------------------------------------------------------ which countries, in which order */
   function countries() {
     // in a country's version the question grid has that country only; the others come from the scores
-    const list = (meta.self ? meta.withData.map(c => c.iso3) : grid.countries).map(i => meta.byIso.get(i)).filter(c => c && c.runs[sector] && c.runs[sector].year === year);
+    // with Anonymize on (header), each country comes as a stand-in: grey dot, "Country n" (core.js masked())
+    const list = (meta.self ? meta.withData.map(c => c.iso3) : grid.countries).map(i => meta.byIso.get(i)).filter(c => c && c.runs[sector] && c.runs[sector].year === year)
+      .map(c => masked(meta, c));
     const sel = region ? list.filter(c => c.region === region) : list;
     const total = c => (meta.scoreOf(c.iso3, sector, "Total", "all", year) || {}).score ?? -1;
     const answered = c => { const r = meta.countOf(c.iso3, sector, year); return r && (r.answered + r.idk) ? r.answered / (r.answered + r.idk) : -1; };
@@ -170,7 +173,7 @@ try {
   function drawGrid() {
     const st = meta.structure[sector], cs = countries();
     const cellOf = (q, iso) => { const x = (grid.items[q.id] || {})[iso]; return x ? { st: x[0], s: x[1], a: x[2], g: x[3] } : null; };
-    let h = `<table class="dgrid"><thead><tr><th class="qcol">${t("Question")}</th>${cs.map(c => `<th class="${c.iso3 === hl ? "is-hl" : ""}"><div class="fl"><a href="${pageUrl("country.html", { c: c.iso3, s: sector })}" title="${esc(t("Open {name}'s profile", { name: c.name }))}">${flagImg(c, 24)}</a><span>${c.iso3}</span></div></th>`).join("")}</tr>`;
+    let h = `<table class="dgrid"><thead><tr><th class="qcol">${t("Question")}</th>${cs.map(c => `<th class="${c.iso3 === hl ? "is-hl" : ""}"><div class="fl"><a href="${pageUrl("country.html", { c: c.iso3, s: sector })}" title="${esc(t("Open {name}'s profile", { name: c.name }))}">${flagImg(c, 24)}</a><span>${c.code || c.iso3}</span></div></th>`).join("")}</tr>`;
     const hlStyle = iso => (iso === hl ? ` style="box-shadow: inset 2px 0 0 var(--ink), inset -2px 0 0 var(--ink)"` : "");
     h += `<tr class="g-total"><th class="qcol">${t("All areas")}</th>${cs.map(c => `<th data-tip="total" data-c="${c.iso3}"${hlStyle(c.iso3)}>${totalDot((meta.scoreOf(c.iso3, sector, "Total", "all", year) || {}).score)}</th>`).join("")}</tr></thead><tbody>`;
     st.sections.forEach(sec => {
@@ -230,7 +233,7 @@ try {
   const block = (title, body) => `<div class="tt-block"><h5>${title}</h5>${body}</div>`;
   let tipTarget = null;
   function cellTip(td) {
-    const c = meta.byIso.get(td.dataset.c), st = meta.structure[sector], q = st.byId.get(td.dataset.q);
+    const c = masked(meta, meta.byIso.get(td.dataset.c)), st = meta.structure[sector], q = st.byId.get(td.dataset.q);
     const x = (grid.items[q.id] || {})[c.iso3];
     let h = `<div class="tt-head">${flagImg(c)}${esc(c.name)}</div>` +
       `<div class="tt-muted" style="font-size:var(--fs-xs)">${esc(q.n)} ${esc(q.item ? q.text + " … " + itemText(q.item) : q.text)}</div>`;
@@ -290,7 +293,7 @@ try {
   $("g-open").addEventListener("click", () => { const st = meta.structure[sector]; st.sections.forEach(s => { open.add("s:" + s.id); s.subsections.forEach(u => open.add("u:" + u.id)); }); drawGrid(); });
   $("g-close").addEventListener("click", () => { open.clear(); drawGrid(); });
   htmlTips($("grid"), el => {
-    const c = meta.byIso.get(el.dataset.c), st = meta.structure[sector];
+    const c = masked(meta, meta.byIso.get(el.dataset.c)), st = meta.structure[sector];
     const head = `<div class="tt-head">${flagImg(c)}${esc(c.name)}</div>`;
     if (el.dataset.tip === "q") { if (!tip.pinned) tipTarget = el; return qTip(el); }
     if (el.dataset.tip === "total") {
@@ -390,7 +393,7 @@ try {
     const x = d3.scaleBand().domain(areas).range([M.l, W - M.r]).padding(0.22);
     const y = d3.scaleLinear().domain([0, 1]).range([H - M.b, M.t]);
     $("missing").querySelectorAll(".idk-svg").forEach(el => {
-      const c = meta.byIso.get(el.dataset.c);
+      const c = masked(meta, meta.byIso.get(el.dataset.c));
       const svg = d3.select(el).append("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("width", "100%").attr("role", "img")
         .attr("aria-label", c.name + tx(": share of points answered I don't know, by area", " : part des points avec « Je ne sais pas », par domaine"));
       [0, 0.25, 0.5, 0.75, 1].forEach(t => {
@@ -427,6 +430,7 @@ try {
   const gridLegend = () => dotLegend() +`<span class="key"><svg width="16" height="16"><circle cx="8" cy="8" r="7" fill="${scoreColor(0.6)}" stroke="${darker(scoreColor(0.6))}"/></svg>${t("section or subsection average")}</span>`;
   $("grid-legend").innerHTML = gridLegend();
   onColours(() => { $("grid-legend").innerHTML = gridLegend(); draw(); });
+  onAnon(() => { tip.unpin(); tip.hide(); draw(); });
   responsive($("dist"), () => { if (view === "dist") drawDist(); });
   responsive($("missing"), () => { if (view === "missing" && missView === "bars") drawMissing(); });
   responsive($("lpchart"), () => { if (view === "lp") drawLp(); });

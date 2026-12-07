@@ -311,5 +311,9 @@ export const FR = {
   "Height of each chart, in pixels": "Hauteur de chaque graphique, en pixels",
   "Usual height": "Hauteur habituelle",
   "Drag to make the charts taller or shorter": "Faites glisser pour agrandir ou réduire la hauteur des graphiques",
-  "Dashed vertical line = median": "Ligne verticale en tirets = médiane"
+  "Dashed vertical line = median": "Ligne verticale en tirets = médiane",
+  "Anonymize": "Anonymiser",
+  "Show every country as a grey dot named Country 1, 2… in the table and charts of Compare countries, for screenshots that name no country. Press again to bring the flags back.": "Montrer chaque pays comme un point gris nommé Pays 1, 2… dans le tableau et les graphiques de Comparer les pays, pour des captures d'écran qui ne nomment aucun pays. Appuyez de nouveau pour retrouver les drapeaux.",
+  "Middle East, North Africa, Afghanistan and Pakistan": "Moyen-Orient, Afrique du Nord, Afghanistan et Pakistan",
+  "Final score reflects the points earned as a share of the points possible, leaving out the questions answered \"I don't know\". De jure and de facto columns show the same scoring rule on the questions about the law and about practice respectively. Finally, the share of the area's points on questions answered \"I don't know\" is shown.": "Le score final correspond aux points obtenus en part des points possibles, sans les questions répondues « Je ne sais pas ». Les colonnes De jure et De facto appliquent la même règle de notation aux questions portant respectivement sur le droit et sur la pratique. Enfin, la part des points du domaine sur des questions avec « Je ne sais pas » est indiquée."
 };

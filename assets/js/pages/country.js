@@ -1,10 +1,10 @@
 // Country profile: the run, the scores by area (radar and table), and every question section by section.
 import { d3, loadMeta, loadAnswers, params, setParams, pageUrl, countryMenu, segmented, fillSelect, responsive,
   onColours, esc, pct, num, plural, flagImg, flagUrl, dotSvg, dotLegend, dotKind, gradeChip, quoteMark, GRADES,
-  answerParts, domainOf, scoreColor, scoreColorSoft, darker, htmlTips, svgButton, showError, SECTORS, lpSeries, allSeries, cssVar, sectorLabel,
-  t, tx, isFr, isEs, itemText } from "../core.js?v=f83e95f196";
-import { drawRadar } from "../charts/radar.js?v=f83e95f196";
-import { drawAreaBars, drawAreaPies, shadeOpacity } from "../charts/minis.js?v=f83e95f196";
+  answerParts, domainOf, scoreColor, darker, regionIcon, htmlTips, svgButton, showError, SECTORS, lpSeries, allSeries, cssVar, sectorLabel,
+  t, tx, isFr, isEs, itemText } from "../core.js?v=8f6057aa68";
+import { drawRadar } from "../charts/radar.js?v=8f6057aa68";
+import { drawAreaBars, drawAreaPies, shadeOpacity } from "../charts/minis.js?v=8f6057aa68";
 
 const $ = id => document.getElementById(id);
 // how the web chatbot's answer compares with the pipeline's (codes written by the pipeline), in words
@@ -40,6 +40,7 @@ try {
   const regions = [...new Set(countries.map(c => c.region).filter(Boolean))].sort();
   let region = "";
   fillSelect($("region"), [{ value: "", label: t("All regions") }, ...regions.map(r => ({ value: r, label: t(r) }))], region);
+  regionIcon($("region"));
   const picker = countryMenu($("country"), countries, iso, v => { iso = v; load(); });
   $("country").querySelector("button").setAttribute("aria-labelledby", "country-label");
   $("region").addEventListener("change", e => {
@@ -136,16 +137,16 @@ try {
     // the exact figures
     const rows = areas.map(a => ({ a, all: sc(a, "all"), dj: sc(a, "de jure"), df: sc(a, "de facto") }));
     const tot = sc("Total", "all");
-    // bars in the palette's softer middle colours (20% to 80% of the way along it)
+    // bars in the same five colours as the legend and the radar dots (whole palette, steps at 20/40/60/80%)
     const bar = r => r.score == null ? `<span class="muted">${t("no answer")}</span>` :
-      `<div class="bar"><span style="width:${100 * r.score}%;background:${scoreColorSoft(r.score)}"></span></div>`;
+      `<div class="bar"><span style="width:${100 * r.score}%;background:${scoreColor(r.score)}"></span></div>`;
     $("areas").innerHTML = `<thead><tr><th>${t("Area")}</th><th style="width:30%">${tx("Score (0→100%)", "Score (0→100 %)")}</th><th class="num"><span class="narrow-only">${tx("Score (0→100%)", "Score (0→100 %)")}</span></th><th class="num">${t("De jure")}</th><th class="num">${t("De facto")}</th><th class="num idk-col" title="${tx("Share of the area's points on questions answered I don't know", "Part des points du domaine sur des questions avec « Je ne sais pas »")}">${tx("Share of<br>I don't know", "Part de<br>« Je ne sais pas »")}</th></tr></thead>
       <tbody><tr class="tot"><td><b>${t("All areas")}</b></td><td>${bar(tot)}</td><td class="num"><b>${pct(tot.score)}</b></td>
         <td class="num">${pct(sc("Total", "de jure").score)}</td><td class="num">${pct(sc("Total", "de facto").score)}</td><td class="num idk-col">${pct(tot.idk)}</td></tr>
         ${rows.map(r => `<tr><td>${esc(t(r.a))}</td><td>${bar(r.all)}</td><td class="num"><b>${pct(r.all.score)}</b></td>
         <td class="num">${pct(r.dj.score)}</td><td class="num">${pct(r.df.score)}</td><td class="num idk-col">${pct(r.all.idk)}</td></tr>`).join("")}</tbody>`;
-    $("area-note").textContent = tx(`Score: points earned as a share of the points possible, leaving out the questions answered "I don't know". De jure and de facto: the same score on the questions about the law and about practice. I don't know: share of the area's points on questions answered "I don't know".`,
-      `Score : points obtenus en part des points possibles, sans les questions répondues « Je ne sais pas ». De jure et de facto : le même score sur les questions portant sur le droit et sur la pratique. Je ne sais pas : part des points du domaine sur des questions avec « Je ne sais pas ».`) +
+    $("area-note").textContent = tx(`Final score reflects the points earned as a share of the points possible, leaving out the questions answered "I don't know". De jure and de facto columns show the same scoring rule on the questions about the law and about practice respectively. Finally, the share of the area's points on questions answered "I don't know" is shown.`,
+      `Le score final correspond aux points obtenus en part des points possibles, sans les questions répondues « Je ne sais pas ». Les colonnes De jure et De facto appliquent la même règle de notation aux questions portant respectivement sur le droit et sur la pratique. Enfin, la part des points du domaine sur des questions avec « Je ne sais pas » est indiquée.`) +
       (isFr() || isEs() ? " " + t("Answers, quotes and rationales are shown in the language of the source and of the pipeline (mostly English).") : "");
   }
 
