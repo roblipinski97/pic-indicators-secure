@@ -5,9 +5,9 @@
 import { d3, loadMeta, loadGrid, params, setParams, pageUrl, segmented, tabs, fillSelect, responsive, onColours,
   esc, pct, num, plural, flagImg, flagUrl, dotSvg, dotLegend, scoreColor, darker, gradeChip, answerParts, htmlTips,
   svgButton, showError, SECTORS, cssVar, lpSeries, allSeries, lpColour, pal, isDark, withTip, sectorLabel, t, tx,
-  loadAnswers, domainOf, tip, itemText } from "../core.js?v=24f7967968";
-import { drawRidges } from "../charts/ridges.js?v=24f7967968";
-import { drawLpScatters } from "../charts/scatter.js?v=24f7967968";
+  loadAnswers, domainOf, tip, itemText } from "../core.js?v=4c0d1a6007";
+import { drawRidges } from "../charts/ridges.js?v=4c0d1a6007";
+import { drawLpScatters } from "../charts/scatter.js?v=4c0d1a6007";
 
 const $ = id => document.getElementById(id);
 const CHEV = `<svg class="chev" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -26,18 +26,71 @@ try {
   let view = VIEWS.includes(P.get("v")) ? P.get("v") : VIEWS[0];
   const distMode = { HRM: "all", PFM: "all" };   // all questions, or de jure and de facto
   let missView = P.get("m") === "bars" ? "bars" : "table";   // "I don't know" answers as a table or as bar charts
-  // charts side by side in the distribution, de jure against de facto and the bar charts of "I don't know": the reader's
-  // choice (two to start with), fewer when the page is too narrow for them to stay readable
-  const colsBy = { dist: "2", lp: "2", missing: "2" };
-  const fitCols = (k, el, minW) => Math.max(1, Math.min(+colsBy[k], Math.floor((el.clientWidth + 32) / minW)));
-  function colsPicker(host, k, redraw) {
-    const box = document.createElement("div");
-    box.className = "cols-pick";
-    box.innerHTML = `<span>${t("Columns")}</span><span class="cols-seg"></span>`;
-    host.appendChild(box);
-    segmented(box.querySelector(".cols-seg"), ["1", "2", "3", "4"].map(v => ({ value: v, label: v, title: t("{n} chart(s) side by side", { n: v }) })), colsBy[k],
-      v => { colsBy[k] = v; redraw(); });
-  }
+  // the size of the charts in the distribution, de jure against de facto and the bar charts of "I don't know": how many
+  // side by side (1 to 6; two to start with, fewer when the window is too narrow for them) and how tall (the usual height
+  // until the reader types another or drags the bar under the charts)
+  const size = { dist: { cols: 2, h: null }, lp: { cols: 2, h: null }, missing: { cols: 2, h: null } };
+  const H_LIM = { dist: [50, 400], lp: [180, 900], missing: [140, 700] };   // height limits, in pixels
+  const MIN_W = { dist: 180, lp: 200, missing: 180 };                       // narrowest chart, in pixels
+  const used = { dist: {}, lp: {}, missing: {} };                           // the height in use and the rows stacked
+  const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+  const fitCols = (k, el) => Math.max(1, Math.min(size[k].cols, Math.floor((el.clientWidth + 32) / MIN_W[k])));
+  const REDRAW = { dist: () => drawDist(), lp: () => drawLp(), missing: () => drawMissing() };
+  // after a chart is drawn: the height field shows the height in use
+  const sized = k => r => {
+    used[k] = r;
+    const i = $(`${k}-size`).querySelector(".sp-h"), b = $(`${k}-size`).querySelector(".sp-reset");
+    if (i && r.h && document.activeElement !== i) i.value = Math.round(r.h);
+    if (b) b.hidden = size[k].h == null;
+  };
+  ["dist", "lp", "missing"].forEach(k => {
+    const box = $(`${k}-size`);
+    box.innerHTML = `<label title="${t("Charts side by side (1 to 6)")}">${t("Columns")} <input type="number" class="sp-cols" min="1" max="6" step="1" value="${size[k].cols}"></label>` +
+      `<label title="${t("Height of each chart, in pixels")}">${t("Height")} <input type="number" class="sp-h" min="${H_LIM[k][0]}" max="${H_LIM[k][1]}" step="10"> px</label>` +
+      `<button type="button" class="btn-quiet sp-reset" hidden>${t("Usual height")}</button>`;
+    box.querySelector(".sp-cols").addEventListener("change", e => {
+      const v = Math.round(+e.target.value);
+      size[k].cols = clampN(Number.isFinite(v) && v > 0 ? v : 2, 1, 6);
+      e.target.value = size[k].cols;
+      REDRAW[k]();
+    });
+    box.querySelector(".sp-h").addEventListener("change", e => {
+      const v = +e.target.value;
+      size[k].h = Number.isFinite(v) && v > 0 ? clampN(Math.round(v), ...H_LIM[k]) : null;
+      REDRAW[k]();
+    });
+    box.querySelector(".sp-reset").addEventListener("click", () => { size[k].h = null; REDRAW[k](); });
+    // the bar under the charts: drag it (or use the arrow keys on it) to make every chart taller or shorter
+    const grip = $(`${k}-grip`);
+    grip.setAttribute("role", "separator");
+    grip.setAttribute("aria-orientation", "horizontal");
+    grip.tabIndex = 0;
+    grip.title = t("Drag to make the charts taller or shorter");
+    grip.innerHTML = `<span aria-hidden="true"></span>`;
+    let start = null, raf = 0;
+    const setH = h => {
+      const v = Math.round(clampN(h, ...H_LIM[k]));
+      if (v === size[k].h) return;
+      size[k].h = v;
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; REDRAW[k](); });
+    };
+    grip.addEventListener("pointerdown", e => {
+      if (!used[k].h) return;
+      start = { y: e.clientY, h: used[k].h, rows: Math.max(1, used[k].rows || 1) };
+      grip.setPointerCapture(e.pointerId);
+      grip.classList.add("is-drag");
+      e.preventDefault();
+    });
+    grip.addEventListener("pointermove", e => { if (start) setH(start.h + (e.clientY - start.y) / start.rows); });
+    const end = () => { start = null; grip.classList.remove("is-drag"); };
+    grip.addEventListener("pointerup", end);
+    grip.addEventListener("pointercancel", end);
+    grip.addEventListener("keydown", e => {
+      if (!used[k].h || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+      e.preventDefault();
+      setH(used[k].h + (e.key === "ArrowDown" ? 10 : -10));
+    });
+  });
   // "I don't know": the share coloured with the five colours of the chosen palette (those of the answers' dots), read
   // the other way round: 80% or more in the lowest-answer colour, under 20% in the best-answer colour; the same in the
   // table and in the bar charts. (A smooth blend would turn the middle shares greyish, too close to "I don't know".)
@@ -265,7 +318,6 @@ try {
     $("dist-tools").innerHTML = `<span id="dmode"></span>`;
     segmented($("dmode"), [{ value: "all", label: t("All questions") }, { value: "lp", label: t("De jure and de facto") }], distMode[sector], v => { distMode[sector] = v; drawDist(); });
     svgButton($("dist-tools"), () => $("dist").querySelector("svg[role=img]"), () => `pic-${sector}-${year}-distribution-of-scores`);
-    colsPicker($("dist-tools"), "dist", drawDist);
     const sw = s => `<span class="key"><svg width="24" height="12" aria-hidden="true"><rect x="1" y="1" width="22" height="10" fill="${s.fill}" stroke="${s.color}" stroke-width="1.5"/></svg>${esc(t("{label} questions", { label: s.label }))}</span>`;
     $("dist-legend").innerHTML = (lp ? series.map(sw).join("") : "") + `<span class="key">${t("Dashed vertical line: the middle country (median)")}</span>`;
     $("dist-sub").textContent = tx("Each curve is a smoothed outline of the {n}' scores in one area; the flags show where each country sits.",
@@ -273,7 +325,7 @@ try {
       (lp ? tx(" For each area, the de jure questions (about the law) are on the upper row and the de facto questions (about practice) on the lower one.",
         " Pour chaque domaine, les questions de jure (sur le droit) sont sur la ligne du haut et les questions de facto (sur la pratique) sur celle du bas.") : "");
     const go = c => { location.href = pageUrl("country.html", { c: c.iso3, s: sector }); };
-    drawRidges($("dist"), { rows, series, width: $("dist").clientWidth, highlight: hl, onClick: go, cols: fitCols("dist", $("dist"), 340) });
+    drawRidges($("dist"), { rows, series, width: $("dist").clientWidth, highlight: hl, onClick: go, cols: fitCols("dist", $("dist")), rowH: size.dist.h, onSize: sized("dist") });
     $("dist-note").textContent = lp
       ? tx("The two curves of an area share one height scale; across areas, compare shape and position, not height. With so few countries, read the flags rather than the smooth outline.",
         "Les deux courbes d'un domaine partagent la même échelle de hauteur ; d'un domaine à l'autre, comparez la forme et la position, pas la hauteur. Avec si peu de pays, lisez les drapeaux plutôt que le contour lissé.")
@@ -294,9 +346,7 @@ try {
       (sector === "PFM" ? tx(" For public finances (PFM), the de jure and de facto labels of the questions are still provisional.",
         " Pour les finances publiques (GFP), la classification de jure et de facto des questions est encore provisoire.") : "");
     $("lp-legend").innerHTML = `<span class="key"><svg width="24" height="14" aria-hidden="true"><path d="M1,13L23,1V13Z" fill="var(--neg-tint)" stroke="none"/><line x1="1" y1="13" x2="23" y2="1" stroke="var(--ink-2)" stroke-width="1.2"/></svg>${t("De facto below de jure")}</span>`;
-    $("lp-tools").innerHTML = "";
-    colsPicker($("lp-tools"), "lp", drawLp);
-    drawLpScatters($("lpchart"), { panels, highlight: hl, cols: fitCols("lp", $("lpchart"), 260), onClick: c => { location.href = pageUrl("country.html", { c: c.iso3, s: sector }); } });
+    drawLpScatters($("lpchart"), { panels, highlight: hl, cols: fitCols("lp", $("lpchart")), height: size.lp.h, onSize: sized("lp"), onClick: c => { location.href = pageUrl("country.html", { c: c.iso3, s: sector }); } });
     $("lp-note").textContent = tx("Countries without both scores in an area are left out of its chart. Click a flag to open the country's profile.",
       "Les pays sans les deux scores dans un domaine n'apparaissent pas dans son graphique. Cliquez sur un drapeau pour ouvrir le profil du pays.") +
       (none.length ? " " + tx("No chart for {a}: no country has both a de jure and a de facto score there.", "Pas de graphique pour {a} : aucun pays n'y a à la fois un score de jure et un score de facto.",
@@ -309,6 +359,7 @@ try {
     const m = (c, a) => meta.scoreOf(c.iso3, sector, a, "all", year) || {};
     $("miss-tools").innerHTML = `<span id="mview"></span>`;
     segmented($("mview"), [{ value: "table", label: t("Table") }, { value: "bars", label: t("Bar charts") }], missView, v => { missView = v; setParams({ m: v === "bars" ? "bars" : null }); drawMissing(); });
+    $("missing-size").hidden = $("missing-grip").hidden = missView !== "bars";
     if (missView === "bars") return drawIdkBars(areas, cs, m);
     $("miss-legend").innerHTML = idkLegend();
     // countries in the order chosen above (name, score or share answered), as in the other tabs
@@ -319,7 +370,6 @@ try {
       <tbody>${rows.map(r => `<tr${r.c.iso3 === hl ? ` class="is-hl"` : ""}><td style="white-space:nowrap"><a href="${pageUrl("country.html", { c: r.c.iso3, s: sector })}" style="color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;gap:8px">${flagImg(r.c, 18)}${esc(r.c.name)}</a>
         <div class="muted" style="font-size:var(--fs-xs)">${r.tot.possible ? tx("{a} of {b} points", "{a} sur {b} points", { a: num(Math.round(r.tot.possible * r.tot.idk)), b: num(r.tot.possible) }) : ""}</div></td>
         <td>${cell(r.tot)}</td>${areas.map(a => `<td>${cell(m(r.c, a))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
-    $("miss-sub").textContent = tx(`Share of the points in each area on questions answered "I don't know", by country.`, `Part des points de chaque domaine sur des questions avec « Je ne sais pas », par pays.`);
     $("miss-note").textContent = t("Questions an earlier answer closes count as answered (zero points).");
   }
 
@@ -329,12 +379,13 @@ try {
   function drawIdkBars(areas, cs, m) {
     const rows = cs.map(c => ({ c, tot: m(c, "Total") })).filter(r => r.tot.idk != null);
     const n = r => Math.round((r.possible || 0) * (r.idk || 0));
-    $("miss-legend").innerHTML = idkLegend() + `<span class="key">${t("Above each bar: points answered \"I don't know\" of the points possible")}</span>`;
-    colsPicker($("miss-tools"), "missing", drawMissing);
-    $("missing").innerHTML = `<div class="idk-grid" style="--cols:${fitCols("missing", $("missing"), 290)}">${rows.map(r => `<figure class="idk-card${r.c.iso3 === hl ? " is-hl" : ""}">
+    $("miss-legend").innerHTML = idkLegend();
+    const nc = fitCols("missing", $("missing"));
+    $("missing").innerHTML = `<div class="idk-grid" style="--cols:${nc}">${rows.map(r => `<figure class="idk-card${r.c.iso3 === hl ? " is-hl" : ""}">
       <figcaption><a href="${pageUrl("country.html", { c: r.c.iso3, s: sector })}">${flagImg(r.c, 18)}${esc(r.c.name)}</a>
       <span>${tx("I don't know: {v} ({a} of {b} points)", "Je ne sais pas : {v} ({a} sur {b} points)", { v: pct(r.tot.idk), a: num(n(r.tot)), b: num(r.tot.possible) })}</span></figcaption><div class="idk-svg" data-c="${r.c.iso3}"></div></figure>`).join("")}</div>`;
-    const W = Math.max(220, Math.round($("missing").querySelector(".idk-svg").clientWidth || 260)), H = 220;
+    const W = Math.max(160, Math.round($("missing").querySelector(".idk-svg").clientWidth || 260)), H = size.missing.h || 220;
+    sized("missing")({ h: H, rows: Math.ceil(rows.length / nc) });
     const M = { l: 34, r: 6, t: 20, b: 66 };
     const x = d3.scaleBand().domain(areas).range([M.l, W - M.r]).padding(0.22);
     const y = d3.scaleLinear().domain([0, 1]).range([H - M.b, M.t]);
@@ -370,7 +421,6 @@ try {
         .attr("font-size", 10).attr("fill", "var(--ink-2)").text(a => t(SHORT[a] || a));
       withTip(g, z => `<div class="tt-head">${flagImg(c)}${esc(c.name)}</div><div class="tt-muted">${esc(t(z.a))}</div><div>${tx("<b>{v}</b> \"I don't know\" ({a} of {b} points)", "<b>{v}</b> « Je ne sais pas » ({a} sur {b} points)", { v: pct(z.r.idk), a: num(n(z.r)), b: num(z.r.possible) })}</div>`);
     });
-    $("miss-sub").textContent = tx(`Share of the points in each area on questions answered "I don't know", one chart per country.`, `Part des points de chaque domaine sur des questions avec « Je ne sais pas », un graphique par pays.`);
     $("miss-note").textContent = t("Questions an earlier answer closes count as answered (zero points).");
   }
 

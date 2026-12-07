@@ -1,9 +1,9 @@
 // De jure against de facto: one small scatter per area, two to a row unless the reader chooses otherwise (one on phones), as the first chart of the home
 // page's story but area by area. Each flag is a country, at its de jure score (across) and its de facto score (up);
 // below the diagonal the de facto score is lower. Flags are nudged apart so that none hides another.
-import { d3, svgFlag, withTip, esc, pct, flagImg, t, tx } from "../core.js?v=24f7967968";
+import { d3, svgFlag, withTip, esc, pct, flagImg, t, tx } from "../core.js?v=4c0d1a6007";
 
-const W = 460, H = 420, M = { l: 70, r: 22, t: 20, b: 66 };   // one panel, in its own units (it scales with the page)
+const W = 460, H0 = 420, M = { l: 70, r: 22, t: 20, b: 66 };   // one panel, in its own units (it scales with the page)
 const R = 11;                                                  // flag radius, ring included
 
 // nudge the flags apart: each pulled towards its own point, none overlapping another, and all kept inside the plot
@@ -22,15 +22,21 @@ function settle(ns, x, y, [x0, x1], [y0, y1]) {
 }
 
 /**
- * panels: [{ key, label, points: [{ c, dj, df }] }]; highlight: an iso3 to ring; onClick(c) opens a country.
+ * panels: [{ key, label, points: [{ c, dj, df }] }]; highlight: an iso3 to ring; onClick(c) opens a country; cols: charts
+ * side by side; height: each chart's height in pixels (the usual shape when not given); onSize({ h, rows }): the height
+ * used and how many rows of charts there are
  */
-export function drawLpScatters(el, { panels, highlight = null, onClick = null, cols = 2 }) {
+export function drawLpScatters(el, { panels, highlight = null, onClick = null, cols = 2, height = null, onSize = null }) {
   el.innerHTML = `<div class="lp-grid" style="--cols:${cols}">${panels.map((p, i) => {
     const below = p.points.filter(d => d.df < d.dj - 0.005).length;
     return `<figure class="lp-card" data-i="${i}"><figcaption><b>${esc(p.label)}</b>` +
       (p.points.length ? `<span>${tx("Below the diagonal: {a} of {b}", "Sous la diagonale : {a} sur {b}", { a: below, b: p.points.length })}</span>` : "") +
       `</figcaption><div class="lp-svg"></div></figure>`;
   }).join("")}</div>`;
+  // the height in the panel's own units: as asked (in pixels, at the width the charts have on the page), or the usual
+  const w = (el.querySelector(".lp-svg") || {}).clientWidth || 0;
+  const H = height && w ? Math.max(200, height * W / w) : H0;
+  if (onSize) onSize({ h: w ? H * w / W : null, rows: Math.ceil(panels.length / Math.max(1, cols)) });
   const sx = d3.scaleLinear().domain([0, 1]).range([M.l, W - M.r]);
   const sy = d3.scaleLinear().domain([0, 1]).range([H - M.b, M.t]);
   el.querySelectorAll(".lp-card").forEach(fig => {

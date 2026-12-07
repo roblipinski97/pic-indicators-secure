@@ -2,7 +2,7 @@
 // along the baseline. With one series, one row per area. With two (de jure and de facto), each area gets two rows
 // next to each other, one per series, so the two can be compared area by area without the curves overlapping.
 // The areas can sit in several columns (cols), side by side in one picture, with the area's name above its chart.
-import { d3, pct, esc, flagImg, svgFlag, withTip, t, tx } from "../core.js?v=24f7967968";
+import { d3, pct, esc, flagImg, svgFlag, withTip, t, tx } from "../core.js?v=4c0d1a6007";
 
 function kde(values, bw = 0.085) {
   const xs = d3.range(0, 1.0001, 0.01);
@@ -11,9 +11,11 @@ function kde(values, bw = 0.085) {
 }
 
 /**
- * rows: [{ area, label, series: { key: [{ c, v, idk }] } }]; series: [{ key, label, color, fill }]; cols: areas side by side
+ * rows: [{ area, label, series: { key: [{ c, v, idk }] } }]; series: [{ key, label, color, fill }]; cols: areas side by side;
+ * rowH: the height of one curve's row (the usual one when not given); onSize({ h, rows }): the row height used and how
+ * many rows are stacked from top to bottom
  */
-export function drawRidges(el, { rows, series, width, highlight, onClick, cols = 1 }) {
+export function drawRidges(el, { rows, series, width, highlight, onClick, cols = 1, rowH: rowHset = null, onSize = null }) {
   el.innerHTML = "";
   const W = width || el.clientWidth || 900, paired = series.length > 1;
   // the columns: each area in a cell of width CW; with one column, as before (the area's name on the left)
@@ -21,10 +23,11 @@ export function drawRidges(el, { rows, series, width, highlight, onClick, cols =
   const CW = (W - GX * (nc - 1)) / nc, narrow = CW < 620, titled = paired || nc > 1;
   const M = { l: paired ? (narrow ? 70 : 96) : titled ? 6 : (narrow ? 110 : 190), r: titled && !paired ? 10 : 24, t: 10, b: 34 };
   // one row per area, or (paired, or several columns) an area title and one row per series
-  const rowH = paired ? (narrow ? 78 : 92) : (narrow ? 112 : 150);
+  const rowH = rowHset || (paired ? (narrow ? 78 : 92) : (narrow ? 112 : 150));
   const headH = titled ? 26 : 0, gap = titled ? 18 : 0, axH = 26;   // axH: the score scale under every area
   const groupH = headH + (paired ? series.length : 1) * rowH + axH + gap;
   const lines = Math.ceil(rows.length / nc);
+  if (onSize) onSize({ h: rowH, rows: lines * (paired ? series.length : 1) });
   const H = M.t + lines * groupH + M.b;
   const cellX = i => (i % nc) * (CW + GX), cellTop = i => M.t + Math.floor(i / nc) * groupH;
   const xOf = i => d3.scaleLinear().domain([0, 1]).range([cellX(i) + M.l, cellX(i) + CW - M.r]);
@@ -106,7 +109,7 @@ export function drawRidges(el, { rows, series, width, highlight, onClick, cols =
     const ay = top + headH + (paired ? series.length : 1) * rowH + 20;
     const ax = g.append("g").attr("class", "ridge-axis").attr("font-size", 11).attr("fill", "var(--ink-3)");
     if (!titled || paired) ax.append("text").attr("x", left + M.l - 18).attr("y", ay).attr("text-anchor", "end").text(t("Score"));
-    TICKS.forEach(v => ax.append("text").attr("x", x(v)).attr("y", ay).attr("text-anchor", v === 0 ? "start" : v === 1 ? "end" : "middle")
+    TICKS.filter(v => CW >= 260 || v % 0.5 === 0).forEach(v => ax.append("text").attr("x", x(v)).attr("y", ay).attr("text-anchor", v === 0 ? "start" : v === 1 ? "end" : "middle")
       .attr("stroke", "var(--panel)").attr("stroke-width", 3).attr("paint-order", "stroke").text(pct(v)));
   });
   return svg.node();

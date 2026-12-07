@@ -6,8 +6,8 @@
 // A step: { sel: the element to outline (none: the window stands in the middle of the page), title, text (English,
 // French and Spanish; {c} is the country of the version), before: what to do first (open a tab or a section) }.
 // A step whose element is not on the page (hidden, or not in this version) is skipped.
-import { loadMeta } from "./core.js?v=24f7967968";
-import { t, lang } from "./i18n.js?v=24f7967968";
+import { loadMeta } from "./core.js?v=4c0d1a6007";
+import { t, lang } from "./i18n.js?v=4c0d1a6007";
 
 const T = (en, fr, es) => ({ en, fr, es });
 // the text in the reader's language, with the country's name ("Philippines'" rather than "Philippines's")

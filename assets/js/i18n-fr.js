@@ -305,5 +305,10 @@ export const FR = {
   "Next": "Suivant",
   "Done": "Terminer",
   "Columns": "Colonnes",
-  "{n} chart(s) side by side": "{n} graphique(s) côte à côte"
+  "{n} chart(s) side by side": "{n} graphique(s) côte à côte",
+  "Height": "Hauteur",
+  "Charts side by side (1 to 6)": "Graphiques côte à côte (1 à 6)",
+  "Height of each chart, in pixels": "Hauteur de chaque graphique, en pixels",
+  "Usual height": "Hauteur habituelle",
+  "Drag to make the charts taller or shorter": "Faites glisser pour agrandir ou réduire la hauteur des graphiques"
 };
