@@ -1,8 +1,8 @@
 // Adds the light/dark switch, the colour menu and the language menu to the navbar on every page, translates the menu
 // and the page title when French is chosen, and swaps logos for the dark background.
-import { PALETTES, paletteKey, themeKey, setPalette, setTheme, onColours, scoreColor, esc, ROOT, anonOn, setAnon } from "./core.js?v=00a1ef613e";
-import { t, lang, LANGS, setLang, applyStatic } from "./i18n.js?v=00a1ef613e";
-import { circuitBackground } from "./circuit.js?v=00a1ef613e";
+import { PALETTES, paletteKey, themeKey, setPalette, setTheme, onColours, scoreColor, esc, ROOT, anonOn, setAnon } from "./core.js?v=1cbe9207a7";
+import { t, lang, LANGS, setLang, applyStatic } from "./i18n.js?v=1cbe9207a7";
+import { circuitBackground } from "./circuit.js?v=1cbe9207a7";
 
 const SUN = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="4.3" fill="currentColor"/><path d="M12 2.6v2.3M12 19.1v2.3M2.6 12h2.3M19.1 12h2.3M5.4 5.4l1.6 1.6M17 17l1.6 1.6M5.4 18.6 7 17M17 7l1.6-1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 const MOON = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20.4 14.7A8.6 8.6 0 0 1 9.3 3.6a8.6 8.6 0 1 0 11.1 11.1Z" fill="currentColor"/></svg>`;
@@ -41,7 +41,7 @@ const LANG_MENU = cur =>
   `</div>`;
 
 // the menu, the page title and the attributes marked on the page, in French
-const NAV = { "index.html": "Home", "country.html": "Country profiles", "compare.html": "Compare countries", "ask.html": "Ask the data", "feedback.html": "Feedback" };
+const NAV = { "index.html": "Home", "country.html": "Country profiles", "compare.html": "Compare countries", "library.html": "Libraries", "ask.html": "Ask the data", "feedback.html": "Feedback" };
 function translatePage() {
   if (lang() === "en") return;
   document.querySelectorAll(".navbar .nav-link").forEach(a => {
@@ -49,7 +49,7 @@ function translatePage() {
     const span = a.querySelector(".menu-text") || a;
     if (NAV[page]) span.textContent = t(NAV[page]);
   });
-  document.title = document.title.replace(/Country profiles|Compare countries|Ask the data|Feedback/, m => t(m));
+  document.title = document.title.replace(/Country profiles|Compare countries|Libraries|Ask the data|Feedback/, m => t(m));
   applyStatic();
 }
 
@@ -90,7 +90,7 @@ function mount() {
   tb.addEventListener("click", () => {
     tb.classList.remove("is-new");
     try { localStorage.setItem("pic-tour-seen", "1"); } catch (e) { /* no storage */ }
-    import("./tour.js?v=00a1ef613e").then(m => m.startTour(tb)).catch(e => console.error(e));
+    import("./tour.js?v=1cbe9207a7").then(m => m.startTour(tb)).catch(e => console.error(e));
   });
   const lbtn = box.querySelector(".lang-btn"), lpop = box.querySelector(".lang-pop");
   const lclose = () => { lpop.hidden = true; lbtn.setAttribute("aria-expanded", "false"); };

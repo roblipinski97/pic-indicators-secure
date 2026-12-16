@@ -37,7 +37,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-4925d3cff570279e0cb66891c3c4f246.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-c7cf74d035792b3aa7789780bc92d989.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "language": {
     "search-no-results-text": "No results",
@@ -92,7 +92,7 @@ ul.task-list li input[type="checkbox"] {
     if (framed) document.documentElement.classList.add("in-frame");
   })();
 </script>
-<script type="module" src="../assets/js/shell.js?v=00a1ef613e"></script>
+<script type="module" src="../assets/js/shell.js?v=1cbe9207a7"></script>
 
 
 </head>
@@ -125,6 +125,10 @@ ul.task-list li input[type="checkbox"] {
   <li class="nav-item">
     <a class="nav-link active" href="./compare.html" aria-current="page"> 
 <span class="menu-text">Compare countries</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./library.html"> 
+<span class="menu-text">Libraries</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="./ask.html"> 
@@ -186,9 +190,11 @@ ul.task-list li input[type="checkbox"] {
     <div id="tabs"></div>
 
     <div id="view-grid">
+      <div class="mode-bar" id="grid-mode-bar"><span class="field-label" id="grid-mode-label"><span lang="en">Answers shown</span><span lang="fr">Réponses affichées</span><span lang="es">Respuestas mostradas</span></span><div id="grid-mode" aria-labelledby="grid-mode-label"></div></div>
       <div class="panel-head">
         <div>
-          <p class="panel-sub" id="grid-sub"><span lang="en">Each column is a country, each dot an answer: point at a dot for the answer's quote, source and rationale, and click it to keep them open. The top row gives each country's score across all areas. Section and subsection rows show the average score of their questions; click them to open.</span><span lang="fr">Chaque colonne est un pays, chaque point une réponse : pointez un point pour voir la citation, la source et la justification de la réponse, et cliquez dessus pour les garder ouvertes. La première ligne donne le score de chaque pays sur l'ensemble des domaines. Les lignes de section et de sous-section montrent le score moyen de leurs questions ; cliquez dessus pour les ouvrir.</span><span lang="es">Cada columna es un país y cada punto una respuesta: señale un punto para ver la cita, la fuente y la justificación de la respuesta, y haga clic para mantenerlas abiertas. La primera fila da el puntaje de cada país en todas las áreas. Las filas de sección y subsección muestran el puntaje promedio de sus preguntas; haga clic en ellas para abrirlas.</span></p>
+          <p class="panel-sub when-unscored"><span lang="en">Each column is a country and each tile the answer chosen, in the questionnaire's own words, with no score. Within a question, tiles with the same answer share a light tint: the tints only group identical answers and never mean better or worse. "I don't know" answers are light grey. Point at a tile to outline the countries with the same answer and to see the quote, source and rationale; click it to keep them open.</span><span lang="fr">Chaque colonne est un pays et chaque tuile la réponse choisie, dans les mots du questionnaire, sans score. Pour une même question, les tuiles portant la même réponse partagent une teinte légère : les teintes ne font que regrouper les réponses identiques et ne signifient jamais meilleur ou moins bon. Les réponses « Je ne sais pas » sont en gris clair. Pointez une tuile pour entourer les pays ayant la même réponse et voir la citation, la source et la justification ; cliquez pour les garder ouvertes.</span><span lang="es">Cada columna es un país y cada mosaico la respuesta elegida, con las palabras del cuestionario, sin puntaje. En una misma pregunta, los mosaicos con la misma respuesta comparten un tono claro: los tonos solo agrupan respuestas idénticas y nunca significan mejor o peor. Las respuestas «No sé» van en gris claro. Señale un mosaico para resaltar los países con la misma respuesta y ver la cita, la fuente y la justificación; haga clic para mantenerlas abiertas.</span></p>
+          <p class="panel-sub when-scored" id="grid-sub"><span lang="en">Each column is a country, each dot an answer: point at a dot for the answer's quote, source and rationale, and click it to keep them open. The top row gives each country's score across all areas. Section and subsection rows show the average score of their questions; click them to open.</span><span lang="fr">Chaque colonne est un pays, chaque point une réponse : pointez un point pour voir la citation, la source et la justification de la réponse, et cliquez dessus pour les garder ouvertes. La première ligne donne le score de chaque pays sur l'ensemble des domaines. Les lignes de section et de sous-section montrent le score moyen de leurs questions ; cliquez dessus pour les ouvrir.</span><span lang="es">Cada columna es un país y cada punto una respuesta: señale un punto para ver la cita, la fuente y la justificación de la respuesta, y haga clic para mantenerlas abiertas. La primera fila da el puntaje de cada país en todas las áreas. Las filas de sección y subsección muestran el puntaje promedio de sus preguntas; haga clic en ellas para abrirlas.</span></p>
         </div>
         <div class="panel-tools"><button type="button" class="btn-quiet" id="g-open"><span lang="en">Open all</span><span lang="fr">Tout ouvrir</span><span lang="es">Abrir todo</span></button><button type="button" class="btn-quiet" id="g-close"><span lang="en">Close all</span><span lang="fr">Tout fermer</span><span lang="es">Cerrar todo</span></button></div>
       </div>
@@ -232,7 +238,7 @@ ul.task-list li input[type="checkbox"] {
     </div>
   </div>
 </div>
-<script type="module" src="../assets/js/pages/compare.js?v=00a1ef613e"></script>
+<script type="module" src="../assets/js/pages/compare.js?v=1cbe9207a7"></script>
 
 
 

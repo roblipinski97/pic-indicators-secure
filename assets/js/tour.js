@@ -6,8 +6,8 @@
 // A step: { sel: the element to outline (none: the window stands in the middle of the page), title, text (English,
 // French and Spanish; {c} is the country of the version), before: what to do first (open a tab or a section) }.
 // A step whose element is not on the page (hidden, or not in this version) is skipped.
-import { loadMeta } from "./core.js?v=00a1ef613e";
-import { t, lang } from "./i18n.js?v=00a1ef613e";
+import { loadMeta } from "./core.js?v=1cbe9207a7";
+import { t, lang } from "./i18n.js?v=1cbe9207a7";
 
 const T = (en, fr, es) => ({ en, fr, es });
 // the text in the reader's language, with the country's name ("Philippines'" rather than "Philippines's")
@@ -23,12 +23,12 @@ const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const NAV = { sel: ".navbar .navbar-nav", title: T("The pages", "Les pages", "Las páginas"),
   text: ctx => ctx.self
-    ? T("Home is this overview. Country profiles shows {c}'s answers in full; Compare countries shows {c} next to the other pilot countries, which are anonymous here; Ask the data answers questions typed in plain words; Feedback is where you tell us what is right or wrong.",
-        "Accueil est cette vue d'ensemble. Profils de pays montre toutes les réponses du pays ({c}) ; Comparer les pays le place à côté des autres pays pilotes, anonymes ici ; Interroger les données répond aux questions posées avec vos mots ; Commentaires sert à nous dire ce qui est juste ou faux.",
-        "Inicio es esta vista general. Perfiles de país muestra todas las respuestas de {c}; Comparar países muestra a {c} junto a los demás países piloto, que aquí son anónimos; Consultar los datos responde preguntas escritas con sus propias palabras; Comentarios es donde nos dice qué es correcto o no.")
-    : T("Home is this overview. Country profiles shows one country's answers in full; Compare countries puts all countries side by side; Ask the data answers questions typed in plain words; Feedback is where you tell us what is right or wrong.",
-        "Accueil est cette vue d'ensemble. Profils de pays montre toutes les réponses d'un pays ; Comparer les pays place tous les pays côte à côte ; Interroger les données répond aux questions posées avec vos mots ; Commentaires sert à nous dire ce qui est juste ou faux.",
-        "Inicio es esta vista general. Perfiles de país muestra todas las respuestas de un país; Comparar países pone todos los países uno al lado de otro; Consultar los datos responde preguntas escritas con sus propias palabras; Comentarios es donde nos dice qué es correcto o no.") };
+    ? T("Home is this overview. Country profiles shows {c}'s answers in full; Compare countries shows {c} next to the other pilot countries, which are anonymous here; Libraries lists the documents and web pages gathered for {c}; Ask the data answers questions typed in plain words; Feedback is where you tell us what is right or wrong.",
+        "Accueil est cette vue d'ensemble. Profils de pays montre toutes les réponses du pays ({c}) ; Comparer les pays le place à côté des autres pays pilotes, anonymes ici ; Bibliothèques liste les documents et pages web réunis pour le pays ; Interroger les données répond aux questions posées avec vos mots ; Commentaires sert à nous dire ce qui est juste ou faux.",
+        "Inicio es esta vista general. Perfiles de país muestra todas las respuestas de {c}; Comparar países muestra a {c} junto a los demás países piloto, que aquí son anónimos; Bibliotecas lista los documentos y páginas web reunidos para {c}; Consultar los datos responde preguntas escritas con sus propias palabras; Comentarios es donde nos dice qué es correcto o no.")
+    : T("Home is this overview. Country profiles shows one country's answers in full; Compare countries puts all countries side by side; Libraries lists the documents and web pages gathered for each country; Ask the data answers questions typed in plain words; Feedback is where you tell us what is right or wrong.",
+        "Accueil est cette vue d'ensemble. Profils de pays montre toutes les réponses d'un pays ; Comparer les pays place tous les pays côte à côte ; Bibliothèques liste les documents et pages web réunis pour chaque pays ; Interroger les données répond aux questions posées avec vos mots ; Commentaires sert à nous dire ce qui est juste ou faux.",
+        "Inicio es esta vista general. Perfiles de país muestra todas las respuestas de un país; Comparar países pone todos los países uno al lado de otro; Bibliotecas lista los documentos y páginas web reunidos para cada país; Consultar los datos responde preguntas escritas con sus propias palabras; Comentarios es donde nos dice qué es correcto o no.") };
 const LOOK = { sel: ".look .theme-switch, .look", title: T("Display", "Affichage", "Visualización"),
   text: T("A light or dark background, the colours of the answers (the best answer is always at the blue, green, teal or olive end) and the language: English, French or Spanish. Your choice stays as you move between pages.",
     "Un fond clair ou sombre, les couleurs des réponses (la meilleure réponse est toujours du côté bleu, vert, sarcelle ou olive) et la langue : anglais, français ou espagnol. Votre choix est conservé d'une page à l'autre.",
@@ -231,6 +231,10 @@ const STEPS = {
       text: T("Question by question (the table below); the distribution of scores in each area; de jure against de facto (the law against practice, country by country); and where the answer is \"I don't know\".",
         "Question par question (le tableau ci-dessous) ; la distribution des scores dans chaque domaine ; de jure face à de facto (le droit face à la pratique, pays par pays) ; et les réponses « Je ne sais pas ».",
         "Pregunta por pregunta (la tabla de abajo); la distribución de los puntajes en cada área; de jure frente a de facto (la ley frente a la práctica, país por país); y dónde la respuesta es «No sé».") },
+    { sel: "#grid-mode-bar", before: tab("grid"), title: T("Scored or unscored", "Avec ou sans scores", "Con o sin puntajes"),
+      text: T("Scored shows each answer as a dot coloured by its score, with averages for sections and areas. Unscored shows the answer itself, in the questionnaire's words, on a tile, with no score or average anywhere: tiles with the same answer share a light tint that means nothing about better or worse, and pointing at a tile outlines the countries with the same answer.",
+        "Avec scores montre chaque réponse par un point coloré selon son score, avec des moyennes par section et par domaine. Sans scores montre la réponse elle-même, dans les mots du questionnaire, sur une tuile, sans aucun score ni moyenne : les tuiles portant la même réponse partagent une teinte légère qui ne dit rien de meilleur ou de moins bon, et pointer une tuile entoure les pays ayant la même réponse.",
+        "Con puntajes muestra cada respuesta como un punto coloreado según su puntaje, con promedios por sección y área. Sin puntajes muestra la respuesta misma, con las palabras del cuestionario, en un mosaico, sin puntaje ni promedio: los mosaicos con la misma respuesta comparten un tono claro que no indica mejor ni peor, y al señalar un mosaico se resaltan los países con la misma respuesta.") },
     { sel: "#grid-legend", before: tab("grid"), title: T("Reading the dots", "Lire les points", "Cómo leer los puntos"),
       text: T("The colours run from the worst to the best answer. Grey: \"I don't know\". Hollow: answered but not scored (the scoring rules give it no points, or the questionnaire would not ask it after an earlier answer). Dash: not asked. Larger dots on section rows are averages.",
         "Les couleurs vont de la moins bonne à la meilleure réponse. Gris : « Je ne sais pas ». Creux : réponse non notée (les règles de notation ne lui donnent pas de points, ou le questionnaire ne poserait pas la question après une réponse précédente). Tiret : non posée. Les points plus grands des lignes de section sont des moyennes.",
@@ -255,6 +259,31 @@ const STEPS = {
       text: T("Press Anonymize before taking screenshots: in this page's table and charts every country becomes a light grey dot named \"Country 1\", \"Country 2\" and so on. Press it again to bring the flags and names back. The map, the country profiles and the downloads are not affected.",
         "Appuyez sur Anonymiser avant de faire des captures d'écran : dans le tableau et les graphiques de cette page, chaque pays devient un point gris clair nommé « Pays 1 », « Pays 2 », etc. Appuyez de nouveau pour retrouver les drapeaux et les noms. La carte, les profils de pays et les téléchargements ne changent pas.",
         "Pulse Anonimizar antes de hacer capturas de pantalla: en la tabla y los gráficos de esta página cada país se convierte en un punto gris claro llamado «País 1», «País 2», etc. Púlselo de nuevo para recuperar las banderas y los nombres. El mapa, los perfiles de país y las descargas no cambian.") },
+    END
+  ],
+
+  library: ctx => [
+    { title: T("Libraries", "Bibliothèques", "Bibliotecas"),
+      text: join(T("Every document and web page gathered or read for a country, whether an answer cites it or not, and the documents added by hand.",
+        "Tous les documents et pages web réunis ou lus pour un pays, qu'une réponse les cite ou non, et les documents ajoutés à la main.",
+        "Todos los documentos y páginas web reunidos o leídos para un país, los cite o no una respuesta, y los documentos añadidos a mano."), MOVE) },
+    { sel: ".toolbar", title: T("Choose a library", "Choisir une bibliothèque", "Elegir una biblioteca"),
+      text: ctx.self ? T("The questionnaire: public employment, public finances, or both.", "Le questionnaire : emploi public, finances publiques, ou les deux.", "El cuestionario: empleo público, finanzas públicas o ambos.")
+        : T("A World Bank region, a country (or all countries at once), and the questionnaire: public employment, public finances, or both.",
+          "Une région de la Banque mondiale, un pays (ou tous les pays à la fois), et le questionnaire : emploi public, finances publiques, ou les deux.",
+          "Una región del Banco Mundial, un país (o todos a la vez) y el cuestionario: empleo público, finanzas públicas o ambos.") },
+    { sel: "#lib-about", title: T("What the table shows", "Ce que montre le tableau", "Qué muestra la tabla"),
+      text: T("What each column means, and a word of caution: the links lead to other websites, and some download files straight away.",
+        "Ce que veut dire chaque colonne, et une mise en garde : les liens mènent à d'autres sites, et certains téléchargent directement des fichiers.",
+        "Qué significa cada columna, y una advertencia: los enlaces llevan a otros sitios, y algunos descargan archivos de inmediato.") },
+    { sel: ".lib-bar", title: T("Search, columns, download", "Rechercher, colonnes, télécharger", "Buscar, columnas, descargar"),
+      text: T("Search titles, sources and websites; show or hide columns; clear every filter; and download the rows shown as a CSV file.",
+        "Cherchez dans les titres, sources et sites ; affichez ou masquez des colonnes ; effacez tous les filtres ; et téléchargez les lignes affichées dans un fichier CSV.",
+        "Busque en títulos, fuentes y sitios; muestre u oculte columnas; borre todos los filtros; y descargue las filas mostradas en un archivo CSV.") },
+    { sel: "#lib thead", title: T("Sort and filter", "Trier et filtrer", "Ordenar y filtrar"),
+      text: T("Click a heading to sort by it. Under each heading, a filter: tick boxes for types, origins and what a link opens; a text box for names; steps for the counts.",
+        "Cliquez un en-tête pour trier. Sous chaque en-tête, un filtre : des cases à cocher pour les types, origines et ce qu'ouvre un lien ; une zone de texte pour les noms ; des paliers pour les nombres.",
+        "Haga clic en un encabezado para ordenar. Bajo cada encabezado, un filtro: casillas para tipos, orígenes y lo que abre un enlace; un cuadro de texto para los nombres; tramos para los recuentos.") },
     END
   ],
 
@@ -319,7 +348,7 @@ const STEPS = {
   ]
 };
 
-const PAGES = { "": "home", "index.html": "home", "country.html": "country", "compare.html": "compare", "ask.html": "ask", "feedback.html": "feedback" };
+const PAGES = { "": "home", "index.html": "home", "country.html": "country", "compare.html": "compare", "library.html": "library", "ask.html": "ask", "feedback.html": "feedback" };
 const pageKey = () => PAGES[location.pathname.split("/").pop()] || "home";
 
 /* ---------------------------------------------------------------------------------------------- the window */

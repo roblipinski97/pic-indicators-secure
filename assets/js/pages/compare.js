@@ -5,9 +5,9 @@
 import { d3, loadMeta, loadGrid, params, setParams, pageUrl, segmented, tabs, fillSelect, responsive, onColours,
   esc, pct, num, plural, flagImg, flagUrl, dotSvg, dotLegend, scoreColor, darker, gradeChip, answerParts, htmlTips,
   svgButton, showError, SECTORS, cssVar, lpSeries, allSeries, lpColour, pal, isDark, withTip, sectorLabel, t, tx,
-  loadAnswers, domainOf, tip, itemText, masked, onAnon, regionMenu } from "../core.js?v=00a1ef613e";
-import { drawRidges } from "../charts/ridges.js?v=00a1ef613e";
-import { drawLpScatters } from "../charts/scatter.js?v=00a1ef613e";
+  loadAnswers, domainOf, tip, itemText, masked, onAnon, regionMenu, fontText } from "../core.js?v=1cbe9207a7";
+import { drawRidges } from "../charts/ridges.js?v=1cbe9207a7";
+import { drawLpScatters } from "../charts/scatter.js?v=1cbe9207a7";
 
 const $ = id => document.getElementById(id);
 const CHEV = `<svg class="chev" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -20,6 +20,13 @@ try {
   const regions = [...new Set(meta.withData.map(c => c.region).filter(Boolean))].sort();
   let region = regions.includes(P.get("r")) ? P.get("r") : "";
   let order = ["name", "score", "answered"].includes(P.get("o")) ? P.get("o") : "name";
+  // question by question with scores (dots) or without (tiles with the answers' own words, nothing scored): from the
+  // address (?u=1), else as last chosen in this browser
+  const stored = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
+  let unscored = P.has("u") ? P.get("u") === "1" : stored("pic-unscored") === "1";
+  let tint = stored("pic-tile-tint") !== "0";      // identical answers share a light tint (unscored view)
+  if (unscored && order === "score") order = "name";
   // in a country's version the other countries have no question-level scores, so there is no question-by-question
   // tab and no region filter (a region would point to a country)
   const VIEWS = meta.self ? ["dist", "lp", "missing"] : ["grid", "dist", "lp", "missing"];
@@ -110,11 +117,25 @@ try {
 
   fillSelect($("year"), meta.years.map(y => ({ value: y, label: String(y) })), year);
   $("year").addEventListener("change", e => { year = +e.target.value; load(); });
-  segmented($("sector"), [{ value: "HRM", html: sectorLabel("HRM") }, { value: "PFM", html: sectorLabel("PFM") }], sector, v => { sector = v; open.clear(); load(); });
+  segmented($("sector"), [{ value: "HRM", html: sectorLabel("HRM") }, { value: "PFM", html: sectorLabel("PFM") }], sector, v => { sector = v; open.clear(); if (unscored) openAll(); load(); });
   fillSelect($("region"), [{ value: "", label: t("All regions") }, ...regions.map(r => ({ value: r, label: t(r) }))], region);
   $("region").addEventListener("change", e => { region = e.target.value; setParams({ r: region || null }); draw(); });
   regionMenu($("region"));
-  segmented($("order"), [{ value: "name", label: t("Name") }, { value: "score", label: t("Score") }, { value: "answered", label: t("Share answered") }], order, v => { order = v; setParams({ o: v === "name" ? null : v }); draw(); });
+  // without scores, countries cannot be ordered by score
+  const drawOrder = () => segmented($("order"), [{ value: "name", label: t("Name") }, ...(unscored && view === "grid" ? [] : [{ value: "score", label: t("Score") }]),
+    { value: "answered", label: t("Share answered") }], order, v => { order = v; setParams({ o: v === "name" ? null : v }); draw(); });
+  drawOrder();
+  segmented($("grid-mode"), [{ value: "scored", label: t("Scored") }, { value: "unscored", label: t("Unscored") }], unscored ? "unscored" : "scored", v => {
+    unscored = v === "unscored";
+    store("pic-unscored", unscored ? "1" : "0");
+    setParams({ u: unscored ? "1" : null });
+    if (unscored && order === "score") { order = "name"; setParams({ o: null }); }
+    if (unscored && !openedForTiles) { openAll(); openedForTiles = true; }
+    drawOrder();
+    drawGrid();
+  });
+  let openedForTiles = false;
+  if (unscored && view === "grid") { openAll(); openedForTiles = true; }
   tabs($("tabs"), [{ value: "grid", label: t("Question by question") }, { value: "dist", label: t("Distribution of scores") },
     { value: "lp", label: t("De jure against de facto") }, { value: "missing", label: t("I don't know answers") }].filter(x => VIEWS.includes(x.value)), view, v => { view = v; showView(); });
   if (meta.self) { $("region").closest(".field").hidden = true; }
@@ -122,6 +143,7 @@ try {
   function showView() {
     ["grid", "dist", "lp", "missing"].forEach(k => { $("view-" + k).hidden = k !== view; });
     setParams({ v: view === VIEWS[0] ? null : view });
+    drawOrder();
     draw();
   }
 
@@ -171,6 +193,9 @@ try {
     : `<svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="${scoreColor(v)}" stroke="${darker(scoreColor(v))}"/></svg>`);
 
   function drawGrid() {
+    $("view-grid").classList.toggle("is-unscored", unscored);
+    if (unscored) { drawTiles(); return; }
+    $("grid-legend").innerHTML = dotLegend();
     const st = meta.structure[sector], cs = countries();
     const cellOf = (q, iso) => { const x = (grid.items[q.id] || {})[iso]; return x ? { st: x[0], s: x[1], a: x[2], g: x[3] } : null; };
     let h = `<table class="dgrid"><thead><tr><th class="qcol">${t("Question")}</th>${cs.map(c => `<th class="${c.iso3 === hl ? "is-hl" : ""}"><div class="fl"><a href="${pageUrl("country.html", { c: c.iso3, s: sector })}" title="${esc(t("Open {name}'s profile", { name: c.name }))}">${flagImg(c, 24)}</a><span>${c.code || c.iso3}</span></div></th>`).join("")}</tr>`;
@@ -210,6 +235,153 @@ try {
     if ($("grid").querySelector("tr.g-q")) prefetch(cs.map(c => c.iso3));
   }
 
+
+  /* ------------------------------------------------------------ question by question, without scores: tiles */
+  // Every answer as a tile holding the chosen option in the questionnaire's own words (or the written answer), with no
+  // score and no average anywhere: the rows follow the questionnaire, section by section, as on the country page. The
+  // text of a row is set in one size, the largest at which every country's answer fits in three lines (14 to 11 px);
+  // when even 11 px is not enough, the row switches to a bolder, slightly larger key part (the words before the
+  // option's explanation, e.g. "Hybrid of political and administrative") followed by the rest in a smaller type, always
+  // in full. Within a row, identical answers share a light tint from a set of colours of the same lightness, in no
+  // order of value, so they read as "the same answer" and never as better or worse; "I don't know" is light grey.
+  // Pointing at a tile outlines the other tiles of the row with the same answer.
+  const TILE_W = 132;                                 // a country's column, in pixels (the tile is 10 px narrower)
+  const SIZES = [14, 13, 12, 11];                     // font sizes tried for a row, largest first
+  const MAX_LINES = 3;                                // lines an answer may take before the row switches to key words
+  const TEXT_LINES = 6;                               // a written answer (open question) is cut after this many lines
+  // hues taken in this order, neighbours far apart; no strong blue or orange, the ends of the score palettes
+  const TINT_HUES = [95, 195, 330, 150, 290, 60, 120, 0];
+  const tintOf = i => (isDark() ? d3.hcl(TINT_HUES[i % 8], 14, 30) : d3.hcl(TINT_HUES[i % 8], 12, 93)).formatHex();
+  const ctx2d = document.createElement("canvas").getContext("2d");
+  const textW = (s, px, wt = 400) => { ctx2d.font = `${wt} ${px}px ${fontText()}`; return ctx2d.measureText(s).width; };
+  // lines a text takes at a size in a box `w` wide, wrapped at spaces (a word longer than the box breaks)
+  function linesOf(s, px, w, wt = 400) {
+    const words = String(s).split(/\s+/).filter(Boolean);
+    let n = words.length ? 1 : 0, cur = 0;
+    const sp = textW(" ", px, wt);
+    for (const word of words) {
+      const ww = textW(word, px, wt);
+      if (cur && cur + sp + ww > w) { n++; cur = ww; } else cur = cur ? cur + sp + ww : ww;
+      if (ww > w) { n += Math.floor(ww / w); cur = ww % w; }
+    }
+    return n;
+  }
+  // the key words of an option and the rest: split at the first " (", ", ", ": " or dash
+  function keyRest(s) {
+    s = String(s);
+    const m = /\s\(|,\s|:\s|\s[–—-]\s/.exec(s.slice(2));
+    if (!m) return [s, ""];
+    const i = m.index + 2, sep = m[0];
+    return sep.startsWith(" (") ? [s.slice(0, i), s.slice(i + 1)] : [s.slice(0, i + 1).trim(), s.slice(i + sep.length)];
+  }
+  // what a tile says, and the key that groups identical answers
+  function tileOf(q, x) {
+    if (!x) return { kind: "none", parts: [], key: "none" };
+    const [st, , a] = x;
+    if (st === "idk") return { kind: "idk", parts: [t("I don't know")], key: "idk" };
+    if (st === "closed") return { kind: "closed", parts: [t("Not asked")], key: "closed" };
+    if (st === "upload") return { kind: "closed", parts: [t("Not answerable from documents")], key: "upload" };
+    const open = !(q.options || []).length || /^(text|integer|decimal)$/.test(q.type || "");
+    const parts = open ? [String(a ?? "").trim()] : answerParts(a, q);
+    const codes = open ? [] : String(a ?? "").split(/\n+|\s+(?=\d{1,3}:\s)/).map(z => (z.match(/^\s*(\d{1,3})\s*:/) || [])[1]).filter(Boolean);
+    return { kind: open ? "text" : "answer", parts: parts.length ? parts : [String(a ?? "")], key: open ? "t:" + parts.join("|").toLowerCase() : "o:" + (codes.length ? codes.sort().join(",") : parts.join("|")), codes };
+  }
+  // one row's type: a size at which every answer fits, or key words and the rest ("split")
+  // (an answer with several options ticked lists them one under the other: each may take two lines)
+  function rowStyle(tiles) {
+    const w = TILE_W - 22;
+    const fits = px => tiles.every(tl => tl.kind !== "answer" || (tl.parts.length > 1
+      ? tl.parts.every(p => linesOf(p, px, w) <= 2) : linesOf(tl.parts[0] || "", px, w) <= MAX_LINES));
+    for (const px of SIZES) if (fits(px)) return { px, split: false };
+    return { px: 11, split: true };
+  }
+  // tints: each option keeps the same tint wherever it appears (its place in the questionnaire's list of options picks
+  // the colour, and the colours are in no order of value); several options ticked, or written answers, take the
+  // colours in the order they first appear in the row
+  function tintsOf(q, tiles) {
+    if (!tint) return new Map();
+    const optIndex = new Map((q.options || []).map((o, i) => [(String(o).match(/^\s*(\d{1,3})\s*:/) || [])[1], i]));
+    const keys = [...new Set(tiles.filter(tl => tl.kind === "answer" || tl.kind === "text").map(tl => tl.key))];
+    if (!keys.length) return new Map();
+    const shared = keys.some(k => tiles.filter(tl => tl.key === k).length > 1);
+    if (tiles.some(tl => tl.kind === "text") && (!shared || keys.length > TINT_HUES.length)) return new Map();
+    const single = k => { const c = k.startsWith("o:") ? k.slice(2).split(",") : []; return c.length === 1 && optIndex.has(c[0]) ? optIndex.get(c[0]) : null; };
+    const used = new Set(keys.map(single).filter(i => i != null).map(i => i % TINT_HUES.length));
+    let next = 0;
+    return new Map(keys.map(k => {
+      const i = single(k);
+      if (i != null) return [k, tintOf(i)];
+      while (used.has(next % TINT_HUES.length) && next < 64) next++;   // combinations take colours no single option of the row uses
+      used.add(next % TINT_HUES.length);
+      return [k, tintOf(next++)];
+    }));
+  }
+  function tileHtml(tl, rs, bg) {
+    const body = tl.parts.map(p => {
+      if (rs.split && tl.kind === "answer") {
+        const [k, r] = keyRest(p);
+        // an option with no explanation to set apart stays in plain type
+        return r ? `<span class="tl"><b class="tk">${esc(k)}</b> <span class="tr">${esc(r)}</span></span>` : `<span class="tl tl-plain">${esc(k)}</span>`;
+      }
+      return `<span class="tl">${esc(p)}</span>`;
+    }).join("");
+    return `<div class="tile t-${tl.kind}" data-key="${esc(tl.key)}"${bg ? ` style="background:${bg}"` : ""}>${body}</div>`;
+  }
+  const tileLegend = () => `<span class="key"><span class="tile-k" style="background:${tint ? tintOf(0) : "var(--panel)"}">${esc(t("Yes"))}</span>${t("Answer chosen, in the questionnaire's words")}</span>` +
+    `<span class="key"><span class="tile-k t-idk">…</span>${t("I don't know")}</span>` +
+    `<span class="key"><span class="tile-k t-closed"></span>${t("Not asked")}</span>` +
+    `<label class="key tint-key"><input type="checkbox" id="g-tint"${tint ? " checked" : ""}>${t("Same answers share a tint")}</label>`;
+  function openAll() { const st = meta.structure[sector]; st.sections.forEach(x => { open.add("s:" + x.id); x.subsections.forEach(u => open.add("u:" + u.id)); }); }
+
+  function drawTiles() {
+    const st = meta.structure[sector], cs = countries();
+    $("grid-legend").innerHTML = tileLegend();
+    const n = cs.length;
+    let h = `<table class="dgrid tgrid" style="--tw:${TILE_W}px"><thead><tr><th class="qcol">${t("Question")}</th>${cs.map(c => `<th class="${c.iso3 === hl ? "is-hl" : ""}"><div class="fl"><a href="${pageUrl("country.html", { c: c.iso3, s: sector })}" title="${esc(t("Open {name}'s profile", { name: c.name }))}">${flagImg(c, 24)}</a><span>${esc(c.code || c.iso3)}</span></div></th>`).join("")}</tr></thead><tbody>`;
+    st.sections.forEach(sec => {
+      const qs = st.questions.filter(q => q.sec === sec.id);
+      const sOpen = open.has("s:" + sec.id);
+      const nm = sector === "HRM" ? sec.id : String(+sec.id);
+      h += `<tr class="g-sec${sOpen ? " is-open" : ""}" data-k="s:${esc(sec.id)}"><td class="qcol">${CHEV}<span class="muted" style="font-family:var(--font-text);font-size:var(--fs-xs);margin-right:6px">${esc(nm)}</span>${esc(sec.label)}</td><td colspan="${n}"></td></tr>`;
+      if (!sOpen) return;
+      sec.subsections.forEach(sub => {
+        const sq = qs.filter(q => q.sub === sub.id);
+        if (!sq.length) return;
+        const uOpen = open.has("u:" + sub.id);
+        h += `<tr class="g-sub${uOpen ? " is-open" : ""}" data-k="u:${esc(sub.id)}"><td class="qcol">${CHEV}${esc(sub.label)}</td><td colspan="${n}"></td></tr>`;
+        if (!uOpen) return;
+        let stem = null;
+        sq.forEach(q => {
+          const key = q.item ? `${q.n}|${q.text}` : null;
+          if (key && key !== stem) h += `<tr class="g-stem"><td class="qcol"><span class="qn">${esc(q.n)}</span>${esc(q.text)}</td><td colspan="${n}"></td></tr>`;
+          stem = key;
+          const tiles = cs.map(c => tileOf(q, (grid.items[q.id] || {})[c.iso3]));
+          const rs = rowStyle(tiles), tints = tintsOf(q, tiles);
+          const label = q.item ? `<span class="ell">…</span>${esc(itemText(q.item))}` : `<span class="qn">${esc(q.n)}</span>${esc(q.text)}`;
+          h += `<tr class="g-q t-row${q.item ? " g-item" : ""}${rs.split ? " t-split" : ""}${tiles.some(x => x.kind === "text") ? " t-open" : ""}" style="--tf:${rs.px}px"><td class="qcol" title="${esc(q.item ? `${q.n || ""} ${q.text} … ${itemText(q.item)}`.trim() : q.text)}">${label}</td>` +
+            cs.map((c, i) => `<td class="cell tcell${c.iso3 === hl ? " is-hl" : ""}" data-tip="q" data-pin="1" data-q="${esc(q.id)}" data-c="${c.iso3}">${tileHtml(tiles[i], rs, tints.get(tiles[i].key))}</td>`).join("") + `</tr>`;
+        });
+      });
+    });
+    h += `</tbody></table>`;
+    $("grid").innerHTML = cs.length ? h : `<div class="empty">${t("No country in this region has answers for this questionnaire yet.")}</div>`;
+    $("grid-note").textContent = `${plural(cs.length, "country", "countries")}. ${t("Click a flag to open the country's profile.")}`;
+    if ($("grid").querySelector("tr.g-q")) prefetch(cs.map(c => c.iso3));
+  }
+  // pointing at a tile outlines the tiles of its row with the same answer
+  $("grid").addEventListener("mouseover", e => {
+    const tl = e.target.closest(".tile");
+    if (!tl || !unscored) return;
+    const row = tl.closest("tr");
+    if (row.classList.contains("t-hl") && row.dataset.hk === tl.dataset.key) return;
+    $("grid").querySelectorAll("tr.t-hl").forEach(r => { r.classList.remove("t-hl"); r.querySelectorAll(".is-same").forEach(x => x.classList.remove("is-same")); });
+    if (["none", "closed", "upload"].includes(tl.dataset.key)) return;
+    row.classList.add("t-hl"); row.dataset.hk = tl.dataset.key;
+    row.querySelectorAll(".tile").forEach(x => { if (x.dataset.key === tl.dataset.key) x.classList.add("is-same"); });
+  });
+  $("grid").addEventListener("mouseleave", () => { $("grid").querySelectorAll("tr.t-hl").forEach(r => { r.classList.remove("t-hl"); r.querySelectorAll(".is-same").forEach(x => x.classList.remove("is-same")); }); });
+  $("grid-legend").addEventListener("change", e => { if (e.target.id !== "g-tint") return; tint = e.target.checked; store("pic-tile-tint", tint ? "1" : "0"); drawGrid(); });
+
   /* ------------------------------------------------------------ one answer in full, on pointing at its dot */
   // each country's full answers (quote, sources, rationale) are loaded when first needed, one file per country
   const full = new Map(), ready = new Map();
@@ -240,11 +412,12 @@ try {
     if (!x) return `<div class="tt-wide">${h}<div class="tt-muted">${t("No answer in the file")}</div></div>`;
     const [s, sc, a, g] = x;
     const txt = s === "idk" ? t("I don't know") : s === "closed" ? t("Not asked (an earlier answer closes it)") : s === "upload" ? t("Not answerable from documents") : clip(answerParts(a, q).join("; "), 300);
-    h += `<div class="tt-ans">${dotSvg({ st: s, s: sc }, q, 12)}<span><b>${esc(txt)}</b></span></div>` +
-      (g || (sc != null && q.points) ? `<div style="margin-top:6px">${g ? `${gradeChip(g, { title: false })} <span class="tt-muted">${t("evidence grade")}</span>` : ""}` +
-        `${sc != null && q.points ? `${g ? "<br>" : ""}<span class="tt-muted">${t("Score of this answer: <b>{v}</b>", { v: pct(sc) })}</span>` : ""}</div>` : "");
+    const showScore = !unscored && sc != null && q.points;
+    h += `<div class="tt-ans">${unscored ? "" : dotSvg({ st: s, s: sc }, q, 12)}<span><b>${esc(txt)}</b></span></div>` +
+      (g || showScore ? `<div style="margin-top:6px">${g ? `${gradeChip(g, { title: false })} <span class="tt-muted">${t("evidence grade")}</span>` : ""}` +
+        `${showScore ? `${g ? "<br>" : ""}<span class="tt-muted">${t("Score of this answer: <b>{v}</b>", { v: pct(sc) })}</span>` : ""}</div>` : "");
     // an answer without a score (a hollow dot): why it is not scored
-    if (s === "answered" && sc == null) {
+    if (!unscored && s === "answered" && sc == null) {
       const A = ready.has(keyOf(c.iso3)) && ready.get(keyOf(c.iso3)) ? ready.get(keyOf(c.iso3))._byId.get(q.id) : null;
       const noPoints = !(q.points > 0) || !Object.values(q.scores || {}).some(v => +v > 0);
       const why = noPoints ? t("Not scored: the scoring rules give no points to any answer to this question.")
@@ -270,7 +443,7 @@ try {
         }
       }
     }
-    h += `<div class="tt-hint">${t("Click the dot to keep this open and use the links.")}</div>` +
+    h += `<div class="tt-hint">${unscored ? t("Click the tile to keep this open and use the links.") : t("Click the dot to keep this open and use the links.")}</div>` +
       `<div class="tt-foot"><a href="${pageUrl("country.html", { c: c.iso3, s: sector })}">${esc(t("Open {name}'s profile", { name: c.name }))}</a></div>`;
     return `<div class="tt-wide">${h}</div>`;
   }
@@ -290,7 +463,7 @@ try {
     open.has(k) ? open.delete(k) : open.add(k);
     drawGrid();
   });
-  $("g-open").addEventListener("click", () => { const st = meta.structure[sector]; st.sections.forEach(s => { open.add("s:" + s.id); s.subsections.forEach(u => open.add("u:" + u.id)); }); drawGrid(); });
+  $("g-open").addEventListener("click", () => { openAll(); drawGrid(); });
   $("g-close").addEventListener("click", () => { open.clear(); drawGrid(); });
   htmlTips($("grid"), el => {
     const c = masked(meta, meta.byIso.get(el.dataset.c)), st = meta.structure[sector];
@@ -429,8 +602,8 @@ try {
 
   // the dots' legend only (the "section or subsection average" key was taken out on 7 Dec)
   const gridLegend = () => dotLegend();
-  $("grid-legend").innerHTML = gridLegend();
-  onColours(() => { $("grid-legend").innerHTML = gridLegend(); draw(); });
+  if (!unscored) $("grid-legend").innerHTML = gridLegend();
+  onColours(() => { if (!unscored) $("grid-legend").innerHTML = gridLegend(); draw(); });
   onAnon(() => { tip.unpin(); tip.hide(); draw(); });
   responsive($("dist"), () => { if (view === "dist") drawDist(); });
   responsive($("missing"), () => { if (view === "missing" && missView === "bars") drawMissing(); });

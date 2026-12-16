@@ -2,8 +2,14 @@
 // click the figure), how to read the results, what the pipeline could not answer and de jure against de facto
 // (a second scrolling story), the two questionnaires and the comparison with other datasets.
 import { d3, ROOT, secretUrl, loadMeta, getJSON, pal, onColours, svgFlag, withTip, pct, num, esc, flagImg, pageUrl, countryMenu,
-  plural, showError, cssVar, SECTORS, sectorIcon, sectorLabel, lineIcon, segmented, t, tx, isFr, isEs, regionIconHtml } from "../core.js?v=00a1ef613e";
-import { hexMap } from "../charts/hexmap.js?v=00a1ef613e";
+  plural, showError, cssVar, SECTORS, sectorIcon, sectorLabel, lineIcon, segmented, t, tx, isFr, isEs, regionIconHtml } from "../core.js?v=1cbe9207a7";
+import { hexMap } from "../charts/hexmap.js?v=1cbe9207a7";
+import { landMap } from "../charts/landmap.js?v=1cbe9207a7";
+
+// which map the home page shows: "land" (plain land masses, no borders, no colour for the pilot countries, disputed
+// areas in a darker grey, flags at the countries' centres; charts/landmap.js) or "hex" (the hexagon map, pilot
+// countries in the accent colour; charts/hexmap.js). ?map=hex or ?map=land in the address overrides it for one visit.
+const MAP_STYLE = "land";
 
 const $ = id => document.getElementById(id);
 const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -143,7 +149,9 @@ try {
     $("map-text").querySelector(".map-text").insertAdjacentHTML("beforeend", `<p class="map-test">${tx("Test view: the {n} Caribbean countries are added to the map, to see how it shows small islands. They are not pilot countries.",
       "Vue de test : les {n} pays des Caraïbes sont ajoutés à la carte, pour voir comment elle montre les petites îles. Ce ne sont pas des pays pilotes.", { n: CARIB.length })}</p>`);
   }
-  hexMap($("map"), { marks, label: tx("World map with the {n} PIC pilot countries", "Carte du monde des {n} pays pilotes de PIC", { n: C.length }) }).catch(e => { console.error(e); $("map").textContent = ""; });
+  const mapParam = new URLSearchParams(location.search).get("map");
+  const style = test || mapParam === "hex" ? "hex" : mapParam === "land" ? "land" : MAP_STYLE;
+  (style === "hex" ? hexMap : landMap)($("map"), { marks, label: tx("World map with the {n} PIC pilot countries", "Carte du monde des {n} pays pilotes de PIC", { n: C.length }) }).catch(e => { console.error(e); $("map").textContent = ""; });
 
   /* ------------------------------------------------------------ the pipeline, stage by stage */
   const STAGES = [

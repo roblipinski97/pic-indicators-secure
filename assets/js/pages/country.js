@@ -2,9 +2,9 @@
 import { d3, loadMeta, loadAnswers, params, setParams, pageUrl, countryMenu, segmented, fillSelect, responsive,
   onColours, esc, pct, num, plural, flagImg, flagUrl, dotSvg, dotLegend, dotKind, gradeChip, quoteMark, GRADES,
   answerParts, domainOf, scoreColor, darker, regionMenu, htmlTips, svgButton, showError, SECTORS, lpSeries, allSeries, cssVar, sectorLabel,
-  t, tx, isFr, isEs, itemText } from "../core.js?v=00a1ef613e";
-import { drawRadar } from "../charts/radar.js?v=00a1ef613e";
-import { drawAreaBars, drawAreaPies, shadeOpacity } from "../charts/minis.js?v=00a1ef613e";
+  t, tx, isFr, isEs, itemText } from "../core.js?v=1cbe9207a7";
+import { drawRadar } from "../charts/radar.js?v=1cbe9207a7";
+import { drawAreaBars, drawAreaPies, shadeOpacity } from "../charts/minis.js?v=1cbe9207a7";
 
 const $ = id => document.getElementById(id);
 // how the web chatbot's answer compares with the pipeline's (codes written by the pipeline), in words
