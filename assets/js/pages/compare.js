@@ -5,9 +5,9 @@
 import { d3, loadMeta, loadGrid, params, setParams, pageUrl, segmented, tabs, fillSelect, responsive, onColours,
   esc, pct, num, plural, flagImg, flagUrl, dotSvg, dotLegend, scoreColor, darker, gradeChip, answerParts, htmlTips,
   svgButton, showError, SECTORS, cssVar, lpSeries, allSeries, lpColour, pal, isDark, withTip, sectorLabel, t, tx,
-  loadAnswers, domainOf, tip, itemText, masked, onAnon, regionMenu, fontText } from "../core.js?v=1cbe9207a7";
-import { drawRidges } from "../charts/ridges.js?v=1cbe9207a7";
-import { drawLpScatters } from "../charts/scatter.js?v=1cbe9207a7";
+  loadAnswers, domainOf, tip, itemText, masked, onAnon, regionMenu, fontText } from "../core.js?v=5edd673058";
+import { drawRidges } from "../charts/ridges.js?v=5edd673058";
+import { drawLpScatters } from "../charts/scatter.js?v=5edd673058";
 
 const $ = id => document.getElementById(id);
 const CHEV = `<svg class="chev" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -195,6 +195,7 @@ try {
   function drawGrid() {
     $("view-grid").classList.toggle("is-unscored", unscored);
     if (unscored) { drawTiles(); return; }
+    unwiden();
     $("grid-legend").innerHTML = dotLegend();
     const st = meta.structure[sector], cs = countries();
     const cellOf = (q, iso) => { const x = (grid.items[q.id] || {})[iso]; return x ? { st: x[0], s: x[1], a: x[2], g: x[3] } : null; };
@@ -245,7 +246,21 @@ try {
   // in full. Within a row, identical answers share a light tint from a set of colours of the same lightness, in no
   // order of value, so they read as "the same answer" and never as better or worse; "I don't know" is light grey.
   // Pointing at a tile outlines the other tiles of the row with the same answer.
-  const TILE_W = 132;                                 // a country's column, in pixels (the tile is 10 px narrower)
+  // a country's column: as wide as fits all countries next to the questions, between 96 and 132 pixels. When the
+  // countries need more room than the page, the table widens into the page's margins, up to the window's width less
+  // 24 pixels on each side (so on a laptop about eleven countries show at once and the table scrolls sideways for
+  // the rest; on a wide screen all eighteen can fit)
+  const TILE_MIN = 96, TILE_MAX = 132, QCOL_W = 240, EDGE = 24;
+  let TILE_W = TILE_MAX;
+  function sizeTiles(n) {
+    const page = $("grid").parentElement.clientWidth, room = Math.max(page, document.documentElement.clientWidth - 2 * EDGE);
+    TILE_W = Math.max(TILE_MIN, Math.min(TILE_MAX, Math.floor((room - QCOL_W - 4) / Math.max(1, n))));
+    const need = QCOL_W + n * TILE_W + 4, w = Math.min(need, room);
+    // centred on the page: the margins on both sides take the same share of the extra width
+    $("grid").style.width = w > page ? `${w}px` : "";
+    $("grid").style.marginLeft = w > page ? `${(page - w) / 2}px` : "";
+  }
+  const unwiden = () => { $("grid").style.width = ""; $("grid").style.marginLeft = ""; };
   const SIZES = [14, 13, 12, 11];                     // font sizes tried for a row, largest first
   const MAX_LINES = 3;                                // lines an answer may take before the row switches to key words
   const TEXT_LINES = 6;                               // a written answer (open question) is cut after this many lines
@@ -255,17 +270,57 @@ try {
   const ctx2d = document.createElement("canvas").getContext("2d");
   const textW = (s, px, wt = 400) => { ctx2d.font = `${wt} ${px}px ${fontText()}`; return ctx2d.measureText(s).width; };
   // lines a text takes at a size in a box `w` wide, wrapped at spaces (a word longer than the box breaks)
-  function linesOf(s, px, w, wt = 400) {
-    const words = String(s).split(/\s+/).filter(Boolean);
+  // lines a text takes at a font size in a width; a line may also break after a slash (tests/interviews). With
+  // strict, a word wider than the tile counts as not fitting, so that a smaller size is tried before a word is
+  // hyphenated; otherwise such a word counts the lines it takes once hyphenated
+  // the pieces a line may end after: words, and the parts of a word after a slash or a hyphen (government-wide)
+  const SPLIT = /(?<=\/|\p{L}-)(?=\p{L})/u;
+  // a per cent sign stays with its number (French and Spanish write "100 %")
+  const glueNums = s => String(s).replace(/(\d)[ \t]+%/g, "$1\u00A0%");
+  const chunks = s => glueNums(s).split(/[ \t\n]+/).filter(Boolean).flatMap(x => x.split(SPLIT).map((c, i) => ({ c, glue: i > 0 })));
+  function linesOf(s, px, w, wt = 400, strict = true) {
+    const words = chunks(s);
     let n = words.length ? 1 : 0, cur = 0;
     const sp = textW(" ", px, wt);
-    for (const word of words) {
-      const ww = textW(word, px, wt);
-      if (cur && cur + sp + ww > w) { n++; cur = ww; } else cur = cur ? cur + sp + ww : ww;
-      if (ww > w) { n += Math.floor(ww / w); cur = ww % w; }
+    for (const { c, glue } of words) {
+      const ww = textW(c, px, wt), gap = glue ? 0 : sp;
+      if (ww > w) {
+        if (strict) return 99;
+        n += (cur ? 1 : 0) + Math.ceil(ww / w) - 1; cur = ww % w; continue;
+      }
+      if (cur && cur + gap + ww > w) { n++; cur = ww; } else cur = cur ? cur + gap + ww : ww;
     }
     return n;
   }
+  // a word too long for the tile (Implementation, Improvement, administrativas) gets soft hyphens where it may break,
+  // between syllables as near the tile's edge as possible (before a consonant that comes before a vowel: Implemen-
+  // tation, Improve-ment); the browser shows the hyphen only where the line breaks. Done here rather than with CSS
+  // hyphenation, which some browsers cannot do for every language
+  const VOWEL = /[aeiouyàâäáéèêëíîïóôöúùûü]/i;
+  function softHyphens(word, px, wt, w) {
+    const out = [];
+    let rest = word;
+    while (rest.length > 6 && textW(rest, px, wt) > w) {
+      let n = rest.length - 3;
+      while (n > 3 && textW(rest.slice(0, n) + "-", px, wt) > w) n--;
+      let b = n;
+      for (let i = n; i >= Math.max(3, n - 5); i--) {
+        const a = rest[i - 1], c = rest[i], d = rest[i + 1] || "";
+        if (/\p{L}/u.test(a) && /\p{L}/u.test(c) && !VOWEL.test(c) && VOWEL.test(d) && (VOWEL.test(a) || VOWEL.test(rest[i - 2] || ""))) { b = i; break; }
+      }
+      out.push(rest.slice(0, b));
+      rest = rest.slice(b);
+    }
+    out.push(rest);
+    return out.join("\u00AD");
+  }
+  // tile text: a line may break after a slash (tests/ interviews) or a hyphen (government- wide), never inside a range
+  // of numbers (10-50%)
+  const brk = (s, px = 11, wt = 400) => glueNums(s).split(/([ \t\n]+)/).map(x => {
+    if (!x.trim()) return x;
+    const w = TILE_W - 20;
+    return x.split(SPLIT).map(c => esc(textW(c, px, wt) > w ? softHyphens(c, px, wt, w) : c).replace(/(\d)-(\d)/g, "$1\u2011$2")).join("<wbr>");
+  }).join("");
   // the key words of an option and the rest: split at the first " (", ", ", ": " or dash
   function keyRest(s) {
     s = String(s);
@@ -289,10 +344,14 @@ try {
   // one row's type: a size at which every answer fits, or key words and the rest ("split")
   // (an answer with several options ticked lists them one under the other: each may take two lines)
   function rowStyle(tiles) {
-    const w = TILE_W - 22;
-    const fits = px => tiles.every(tl => tl.kind !== "answer" || (tl.parts.length > 1
-      ? tl.parts.every(p => linesOf(p, px, w) <= 2) : linesOf(tl.parts[0] || "", px, w) <= MAX_LINES));
-    for (const px of SIZES) if (fits(px)) return { px, split: false };
+    const w = TILE_W - 20;
+    // with strict, every word whole; otherwise long words hyphenated, with a line more allowed
+    const fits = (px, strict) => tiles.every(tl => tl.kind !== "answer" || (tl.parts.length > 1
+      ? tl.parts.every(p => linesOf(p, px, w, 400, strict) <= (strict ? 2 : 3))
+      : linesOf(tl.parts[0] || "", px, w, 400, strict) <= MAX_LINES + (strict ? 0 : 1)));
+    for (const px of SIZES) if (fits(px, true)) return { px, split: false };
+    // no size keeps every word whole: the largest size at which the answers fit with the long words hyphenated
+    for (const px of SIZES) if (fits(px, false)) return { px, split: false };
     return { px: 11, split: true };
   }
   // tints: each option keeps the same tint wherever it appears (its place in the questionnaire's list of options picks
@@ -321,9 +380,9 @@ try {
       if (rs.split && tl.kind === "answer") {
         const [k, r] = keyRest(p);
         // an option with no explanation to set apart stays in plain type
-        return r ? `<span class="tl"><b class="tk">${esc(k)}</b> <span class="tr">${esc(r)}</span></span>` : `<span class="tl tl-plain">${esc(k)}</span>`;
+        return r ? `<span class="tl"><b class="tk">${brk(k, 12.5, 700)}</b> <span class="tr">${brk(r, 10.5)}</span></span>` : `<span class="tl tl-plain">${brk(k, 12)}</span>`;
       }
-      return `<span class="tl">${esc(p)}</span>`;
+      return `<span class="tl">${brk(p, tl.kind === "answer" ? rs.px : 11)}</span>`;
     }).join("");
     return `<div class="tile t-${tl.kind}" data-key="${esc(tl.key)}"${bg ? ` style="background:${bg}"` : ""}>${body}</div>`;
   }
@@ -337,7 +396,8 @@ try {
     const st = meta.structure[sector], cs = countries();
     $("grid-legend").innerHTML = tileLegend();
     const n = cs.length;
-    let h = `<table class="dgrid tgrid" style="--tw:${TILE_W}px"><thead><tr><th class="qcol">${t("Question")}</th>${cs.map(c => `<th class="${c.iso3 === hl ? "is-hl" : ""}"><div class="fl"><a href="${pageUrl("country.html", { c: c.iso3, s: sector })}" title="${esc(t("Open {name}'s profile", { name: c.name }))}">${flagImg(c, 24)}</a><span>${esc(c.code || c.iso3)}</span></div></th>`).join("")}</tr></thead><tbody>`;
+    sizeTiles(n);
+    let h = `<table class="dgrid tgrid" style="--tw:${TILE_W}px;--qw:${QCOL_W}px"><thead><tr><th class="qcol">${t("Question")}</th>${cs.map(c => `<th class="${c.iso3 === hl ? "is-hl" : ""}"><div class="fl"><a href="${pageUrl("country.html", { c: c.iso3, s: sector })}" title="${esc(t("Open {name}'s profile", { name: c.name }))}">${flagImg(c, 24)}</a><span>${esc(c.code || c.iso3)}</span></div></th>`).join("")}</tr></thead><tbody>`;
     st.sections.forEach(sec => {
       const qs = st.questions.filter(q => q.sec === sec.id);
       const sOpen = open.has("s:" + sec.id);
@@ -351,12 +411,18 @@ try {
         h += `<tr class="g-sub${uOpen ? " is-open" : ""}" data-k="u:${esc(sub.id)}"><td class="qcol">${CHEV}${esc(sub.label)}</td><td colspan="${n}"></td></tr>`;
         if (!uOpen) return;
         let stem = null;
+        // one font size per question: the items of a question with several parts (2.01.03 … academic qualifications,
+        // … previous work experience) share the size that fits all of them
+        const tilesOf = new Map(sq.map(q => [q.id, cs.map(c => tileOf(q, (grid.items[q.id] || {})[c.iso3]))]));
+        const stemOf = q => q.item ? `${q.n}|${q.text}` : "q:" + q.id;
+        const styleOf = new Map();
+        sq.forEach(q => { const k = stemOf(q); if (!styleOf.has(k)) styleOf.set(k, rowStyle(sq.filter(x => stemOf(x) === k).flatMap(x => tilesOf.get(x.id)))); });
         sq.forEach(q => {
           const key = q.item ? `${q.n}|${q.text}` : null;
           if (key && key !== stem) h += `<tr class="g-stem"><td class="qcol"><span class="qn">${esc(q.n)}</span>${esc(q.text)}</td><td colspan="${n}"></td></tr>`;
           stem = key;
-          const tiles = cs.map(c => tileOf(q, (grid.items[q.id] || {})[c.iso3]));
-          const rs = rowStyle(tiles), tints = tintsOf(q, tiles);
+          const tiles = tilesOf.get(q.id);
+          const rs = styleOf.get(stemOf(q)), tints = tintsOf(q, tiles);
           const label = q.item ? `<span class="ell">…</span>${esc(itemText(q.item))}` : `<span class="qn">${esc(q.n)}</span>${esc(q.text)}`;
           h += `<tr class="g-q t-row${q.item ? " g-item" : ""}${rs.split ? " t-split" : ""}${tiles.some(x => x.kind === "text") ? " t-open" : ""}" style="--tf:${rs.px}px"><td class="qcol" title="${esc(q.item ? `${q.n || ""} ${q.text} … ${itemText(q.item)}`.trim() : q.text)}">${label}</td>` +
             cs.map((c, i) => `<td class="cell tcell${c.iso3 === hl ? " is-hl" : ""}" data-tip="q" data-pin="1" data-q="${esc(q.id)}" data-c="${c.iso3}">${tileHtml(tiles[i], rs, tints.get(tiles[i].key))}</td>`).join("") + `</tr>`;
@@ -381,6 +447,13 @@ try {
   });
   $("grid").addEventListener("mouseleave", () => { $("grid").querySelectorAll("tr.t-hl").forEach(r => { r.classList.remove("t-hl"); r.querySelectorAll(".is-same").forEach(x => x.classList.remove("is-same")); }); });
   $("grid-legend").addEventListener("change", e => { if (e.target.id !== "g-tint") return; tint = e.target.checked; store("pic-tile-tint", tint ? "1" : "0"); drawGrid(); });
+  // a wider or narrower window: tiles are sized again
+  let winW0 = document.documentElement.clientWidth, tileT;
+  window.addEventListener("resize", () => {
+    const w = document.documentElement.clientWidth;
+    if (!unscored || view !== "grid" || !grid || Math.abs(w - winW0) < 8) return;
+    winW0 = w; clearTimeout(tileT); tileT = setTimeout(drawGrid, 150);
+  });
 
   /* ------------------------------------------------------------ one answer in full, on pointing at its dot */
   // each country's full answers (quote, sources, rationale) are loaded when first needed, one file per country

@@ -1,17 +1,22 @@
 // The world map on the home page, drawn plain: the land in one grey, as land masses, with no borders between countries
 // and no colour for the pilot countries; disputed areas (Western Sahara, Kashmir and the others of prep/make_world_map.R)
-// in a darker grey. Each pilot country's round flag sits at its geographic centre: the centre of its area on the map
+// in the same grey, so nothing marks a border (to shade them, give --land-disputed-2 in pic.scss another colour).
+// Each pilot country's round flag sits at its geographic centre: the centre of its area on the map
 // (an equal-area projection, so the centre on the map is the centre on the ground); where that falls outside the
 // country, as for Malaysia or the Philippines, the centre of its largest part. Flags that would overlap are moved apart
 // just enough, with a thin line back to the centre. Zoom as on the hexagon map: + and − buttons, Ctrl or ⌘ + scroll, a
-// pinch or two fingers; flags keep their size. Same data, projection and frame as the hexagon map (hexmap.js), which is
+// pinch or two fingers; flags keep their size, from 9 pixels across the radius where countries crowd to 14 where there is
+// room (R_MIN, R_MAX and ROOM below). Same data, projection and frame as the hexagon map (hexmap.js), which is
 // kept and comes back with ?map=hex (see landing.js).
-import { d3, getJSON, svgFlag, withTip, t, tx } from "../core.js?v=1cbe9207a7";
+import { d3, getJSON, svgFlag, withTip, t, tx } from "../core.js?v=5edd673058";
 
 const LAND = [58, 14, 934, 442]; // the part of the map shown at first: all land but Antarctica (x0, y0, x1, y1)
 const KMAX = 24;                 // largest zoom
 const FINE_FROM = 2.5;           // detailed outlines from this zoom on
-const R = 9;                     // flag radius, in screen pixels
+const R0 = 10;                   // flags are drawn at this radius and scaled to their size on screen
+const R_MIN = 9, R_MAX = 14;     // flag radius in screen pixels: larger where there is room (Brazil, Colombia), the
+const ROOM = 0.42;               // smallest where countries crowd (Côte d'Ivoire and Ghana): this share of the distance
+                                 // to the nearest flag, within those bounds; zooming in gives the crowded ones room too
 const GAP = 2;                   // least space between two flags, in screen pixels
 const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -138,22 +143,27 @@ export async function landMap(root, { marks, label }) {
 
   /* ---------------------------------------------------------------- the flags */
   let T = d3.zoomIdentity;
-  const ms = marks.filter(m => at.has(m.iso3)).map(m => ({ ...m, dx: 0, dy: 0 }));
+  const ms = marks.filter(m => at.has(m.iso3)).map(m => ({ ...m, dx: 0, dy: 0, r: R_MIN }));
   const fl = gf.selectAll("g.flag").data(ms, m => m.iso3).join("g").attr("class", "flag")
     .attr("tabindex", m => (m.click ? 0 : null)).attr("role", m => (m.click ? "link" : null))
     .attr("aria-label", m => m.c.name);
-  fl.each(function (m) { svgFlag(d3.select(this), m.c, R, { ring: "var(--panel)", ringWidth: 1.6, edge: true }); });
+  fl.each(function (m) { svgFlag(d3.select(this), m.c, R0, { ring: "var(--panel)", ringWidth: 1.6, edge: true }); });
   withTip(fl, m => m.tip(m)).style("cursor", m => (m.click ? "pointer" : "default")).on("click", (ev, m) => { if (m.click) m.click(m); })
     .on("keydown", (ev, m) => { if ((ev.key === "Enter" || ev.key === " ") && m.click) { ev.preventDefault(); m.click(m); } });
 
   // flags apart: in screen pixels, each pushed away from its neighbours until they no longer overlap
   function layout() {
     const pts = ms.map(m => { const [x, y] = T.apply([at.get(m.iso3).x, at.get(m.iso3).y]); return { m, x0: x * pxu, y0: y * pxu, x: x * pxu, y: y * pxu }; });
-    const need = 2 * (R + 1.6) + GAP;
+    // each flag's size from the room around its country: a share of the distance to the nearest other flag
+    pts.forEach(p => {
+      const near = d3.min(pts.filter(q => q !== p), q => Math.hypot(q.x0 - p.x0, q.y0 - p.y0));
+      p.m.r = Math.max(R_MIN, Math.min(R_MAX, near == null ? R_MAX : ROOM * near));
+    });
     for (let it = 0; it < 80; it++) {
       let moved = false;
       for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
         const a = pts[i], b = pts[j];
+        const need = (a.m.r + b.m.r) * 1.16 + GAP;     // with the rings around the flags
         let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
         if (d >= need) continue;
         if (d < 0.01) { dx = 1; dy = 0; d = 1; }
@@ -169,8 +179,8 @@ export async function landMap(root, { marks, label }) {
   }
   function place() {
     const k = 1 / pxu;     // screen pixels -> map units of the view box
-    fl.attr("transform", m => { const [x, y] = T.apply([at.get(m.iso3).x, at.get(m.iso3).y]); return `translate(${x + m.dx},${y + m.dy}) scale(${k})`; });
-    const moved = ms.filter(m => Math.hypot(m.dx, m.dy) * pxu > R * 0.7);
+    fl.attr("transform", m => { const [x, y] = T.apply([at.get(m.iso3).x, at.get(m.iso3).y]); return `translate(${x + m.dx},${y + m.dy}) scale(${k * m.r / R0})`; });
+    const moved = ms.filter(m => Math.hypot(m.dx, m.dy) * pxu > m.r * 0.7);
     gl.selectAll("g.ld").data(moved, m => m.iso3).join(e => { const g = e.append("g").attr("class", "ld"); g.append("line"); g.append("circle"); return g; })
       .each(function (m) {
         const [x, y] = T.apply([at.get(m.iso3).x, at.get(m.iso3).y]);
@@ -188,7 +198,7 @@ export async function landMap(root, { marks, label }) {
       T = ev.transform;
       gz.attr("transform", T);
       svg.classed("zoomed", T.k > 1.01);
-      place();
+      layout(); place();
     })
     .on("end", () => {
       if (T.k >= FINE_FROM && !fine) {

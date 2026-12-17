@@ -2,12 +2,12 @@
 // click the figure), how to read the results, what the pipeline could not answer and de jure against de facto
 // (a second scrolling story), the two questionnaires and the comparison with other datasets.
 import { d3, ROOT, secretUrl, loadMeta, getJSON, pal, onColours, svgFlag, withTip, pct, num, esc, flagImg, pageUrl, countryMenu,
-  plural, showError, cssVar, SECTORS, sectorIcon, sectorLabel, lineIcon, segmented, t, tx, isFr, isEs, regionIconHtml } from "../core.js?v=1cbe9207a7";
-import { hexMap } from "../charts/hexmap.js?v=1cbe9207a7";
-import { landMap } from "../charts/landmap.js?v=1cbe9207a7";
+  plural, showError, cssVar, SECTORS, sectorIcon, sectorLabel, lineIcon, segmented, t, tx, isFr, isEs, regionIconHtml } from "../core.js?v=5edd673058";
+import { hexMap } from "../charts/hexmap.js?v=5edd673058";
+import { landMap } from "../charts/landmap.js?v=5edd673058";
 
 // which map the home page shows: "land" (plain land masses, no borders, no colour for the pilot countries, disputed
-// areas in a darker grey, flags at the countries' centres; charts/landmap.js) or "hex" (the hexagon map, pilot
+// areas in the same grey, flags at the countries' centres; charts/landmap.js) or "hex" (the hexagon map, pilot
 // countries in the accent colour; charts/hexmap.js). ?map=hex or ?map=land in the address overrides it for one visit.
 const MAP_STYLE = "land";
 

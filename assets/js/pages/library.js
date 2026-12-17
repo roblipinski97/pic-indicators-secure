@@ -3,7 +3,7 @@
 // (kept in this browser), a filter under each heading (tick boxes for the columns with set values, a text box for
 // names, steps for the counts), sorting by any heading, pages, and a CSV download of the rows that pass the filters.
 import { loadMeta, getJSON, params, setParams, countryMenu, regionMenu, segmented, fillSelect, esc, num, plural,
-  flagImg, showError, sectorLabel, t, tx, lang } from "../core.js?v=1cbe9207a7";
+  flagImg, showError, sectorLabel, t, tx, lang } from "../core.js?v=5edd673058";
 
 const $ = id => document.getElementById(id);
 const ALL = "ALL";
